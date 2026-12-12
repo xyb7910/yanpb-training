@@ -1,0 +1,51 @@
+# Yanpb Training Hub — Supabase CLI 最小配置
+# 文档依据：docs/database/migration-plan.md §4；三 schema：public / training / app_private
+project_id = "yanpb-training-hub"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "training"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[db.pooler]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[auth.anonymous]
+enabled = false
+
+[analytics]
+enabled = false
+
+[edge_runtime]
+enabled = false

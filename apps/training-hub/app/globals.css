@@ -1,0 +1,194 @@
+@import "tailwindcss";
+
+/*
+ * Yanpb Training Hub — design tokens
+ * Deep blue / slate base, cyan + emerald accents. Light + dark must both work.
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  --font-mono:
+    "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+}
+
+:root {
+  --radius: 0.75rem;
+  --background: #f3f6fb;
+  --foreground: #0b1929;
+  --card: #ffffff;
+  --card-foreground: #0b1929;
+  --popover: #ffffff;
+  --popover-foreground: #0b1929;
+  --primary: #0369a1;
+  --primary-foreground: #f8fafc;
+  --secondary: #e6edf7;
+  --secondary-foreground: #14304d;
+  --muted: #eaf0f8;
+  --muted-foreground: #52657d;
+  --accent: #0f766e;
+  --accent-foreground: #f0fdfa;
+  --destructive: #dc2626;
+  --destructive-foreground: #fef2f2;
+  --success: #15803d;
+  --success-foreground: #f0fdf4;
+  --warning: #a16207;
+  --warning-foreground: #fefce8;
+  --border: #d7e2f0;
+  --input: #cfdcee;
+  --ring: #0284c7;
+}
+
+.dark {
+  --background: #070d17;
+  --foreground: #e8f0ff;
+  --card: #0e1828;
+  --card-foreground: #e8f0ff;
+  --popover: #101b2c;
+  --popover-foreground: #e8f0ff;
+  --primary: #38bdf8;
+  --primary-foreground: #04121f;
+  --secondary: #16243a;
+  --secondary-foreground: #dbe8ff;
+  --muted: #122036;
+  --muted-foreground: #93a5c3;
+  --accent: #2dd4bf;
+  --accent-foreground: #04211e;
+  --destructive: #ef4444;
+  --destructive-foreground: #1b0606;
+  --success: #22c55e;
+  --success-foreground: #04170b;
+  --warning: #facc15;
+  --warning-foreground: #221a04;
+  --border: #1d2c46;
+  --input: #24344f;
+  --ring: #38bdf8;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  .page-container {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 90rem;
+    padding-inline: 1rem;
+  }
+  @media (min-width: 640px) {
+    .page-container {
+      padding-inline: 1.5rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .page-container {
+      padding-inline: 2rem;
+    }
+  }
+
+  .surface-card {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .glow-primary {
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--primary) 25%, transparent),
+      0 18px 60px -24px color-mix(in oklab, var(--primary) 55%, transparent);
+  }
+
+  .text-gradient {
+    background-image: linear-gradient(100deg, var(--primary), var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

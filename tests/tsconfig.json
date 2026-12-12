@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "paths": {
+      "@/*": ["apps/training-hub/*"]
+    }
+  },
+  "include": ["**/*.ts", "../vitest.config.ts", "../playwright.config.ts"]
+}
