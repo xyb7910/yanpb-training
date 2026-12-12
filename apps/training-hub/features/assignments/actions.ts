@@ -131,10 +131,7 @@ const assignmentStatusSchema = z.object({
 
 /**
  * 任务状态流转：发布 / 结束（DB RPC `publish_assignment` / `close_assignment`）。
- *
- * 归档暂未实现：迁移 0205 的列级授权未把 `status` 授予 authenticated，
- * 且 0209 没有 `archive_assignment` RPC，客户端无法直接 UPDATE status。
- * 已在交付报告中上报给 lead/db agent，待 RPC 补齐后在此分支调用即可。
+ * 归档走独立 action `archiveAssignmentAction`（RPC `archive_assignment`）。
  */
 export async function updateAssignmentStatusAction(
   _prevState: ActionState,
@@ -189,4 +186,66 @@ export async function updateAssignmentStatusAction(
   return actionSuccess(
     intent === "publish" ? "任务已发布，接收学生现在可以开始训练" : "任务已结束",
   );
+}
+
+const archiveAssignmentSchema = z.object({
+  assignment_id: z.string().uuid("任务 ID 无效"),
+});
+
+/**
+ * 归档任务（DB RPC `training.archive_assignment(p_assignment_id)`，迁移 0210）。
+ * - SECURITY DEFINER 内校验 `can_manage_assignment`；本 action 再做 isOrgManager 二次校验；
+ * - 仅 draft/closed 可归档；published 需先 close；已归档幂等；
+ * - 不直接 UPDATE assignments.status（列级授权未包含 status）。
+ */
+export async function archiveAssignmentAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+
+  const parsed = parseForm(formData, archiveAssignmentSchema);
+  if (!parsed.success) return actionError(parsed.message, parsed.fieldErrors);
+
+  const { assignment_id: assignmentId } = parsed.data;
+
+  const training = await createTrainingClient();
+  const { data: assignment, error } = await training
+    .from("assignments")
+    .select("id, org_id, status")
+    .eq("id", assignmentId)
+    .maybeSingle();
+
+  if (error) return actionError(toUserMessage(error));
+  if (!assignment) return actionError("任务不存在，或你没有权限操作该任务");
+
+  // 服务端二次权限校验：任务所属机构的管理层（owner/admin/coach）。
+  const memberships = await getMyMemberships();
+  const membership = memberships.find((item) => item.orgId === assignment.org_id);
+  if (!membership || !isOrgManager(membership.role)) {
+    return actionError("没有权限执行该操作");
+  }
+
+  if (assignment.status === "archived") {
+    revalidatePath(`/coach/assignments/${assignmentId}`);
+    revalidatePath("/coach/assignments");
+    return actionSuccess("任务已经是归档状态");
+  }
+  if (assignment.status === "published") {
+    return actionError("已发布任务需先「结束任务」，再归档");
+  }
+
+  const { error: archiveError } = await training.rpc("archive_assignment", {
+    p_assignment_id: assignmentId,
+  });
+  if (archiveError) {
+    logServerError("assignments.archive", archiveError);
+    return actionError(toUserMessage(archiveError));
+  }
+
+  revalidatePath(`/coach/assignments/${assignmentId}`);
+  revalidatePath("/coach/assignments");
+  revalidatePath("/coach/submissions");
+
+  return actionSuccess("任务已归档");
 }

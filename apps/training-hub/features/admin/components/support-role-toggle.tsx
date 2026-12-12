@@ -13,8 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  Label,
-  Textarea,
 } from "@yanpb/ui";
 import { IDLE_ACTION_STATE } from "@/lib/action-result";
 import { setSupportRoleAction } from "@/features/admin/actions";
@@ -50,25 +48,17 @@ export function SupportRoleToggle({ userId, displayName, hasSupport }: SupportRo
           <DialogTitle>{hasSupport ? "撤销平台支持角色" : "授予平台支持角色"}</DialogTitle>
           <DialogDescription>
             {hasSupport
-              ? `撤销后「${displayName}」将无法访问平台管理后台的只读页面。该操作会写入审计日志。`
-              : `授予后「${displayName}」可以只读访问平台管理后台（机构、用户、市场审核、报表、审计日志），但不能执行任何写操作。该操作会写入审计日志。`}
+              ? `撤销后「${displayName}」将无法访问平台管理后台的只读页面。该操作会由数据库写入审计日志。`
+              : `授予后「${displayName}」可以只读访问平台管理后台（机构、用户、市场审核、报表、审计日志），但不能执行任何写操作。该操作会由数据库写入审计日志。`}
           </DialogDescription>
         </DialogHeader>
 
         <form action={formAction} className="space-y-3">
           <input type="hidden" name="userId" value={userId} />
           <input type="hidden" name="intent" value={intent} />
-          {intent === "grant" ? (
-            <div className="space-y-1.5">
-              <Label htmlFor={`support-note-${userId}`}>授权说明（可选）</Label>
-              <Textarea
-                id={`support-note-${userId}`}
-                name="note"
-                maxLength={200}
-                placeholder="例如：协助处理工单，2026 年 1 月起"
-              />
-            </div>
-          ) : null}
+          <p className="text-xs text-muted-foreground">
+            平台角色变更会记录到审计日志（动作：platform_role.granted / platform_role.revoked）。
+          </p>
           {state.status === "error" ? <Alert variant="error">{state.message}</Alert> : null}
           <DialogFooter>
             <DialogClose asChild>

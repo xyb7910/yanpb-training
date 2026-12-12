@@ -47,8 +47,10 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       />
 
       <Alert variant="info" title="关于邮箱与隐私边界">
-        邮箱只存储在 Supabase Auth（<code className="font-mono text-xs">auth.users</code>）中，平台端不复用
-        service_role 客户端读取邮箱，因此本页仅展示 profile 档案信息（展示名、注册时间、所属机构数、平台角色）。按邮箱检索需要数据库提供受控视图/RPC，已作为待补项上报。
+        邮箱只存储在 Supabase Auth（<code className="font-mono text-xs">auth.users</code>）中，平台端不读取邮箱；本页仅展示
+        profile 档案信息（展示名、注册时间、所属机构数、平台角色），读取范围由
+        <code className="mx-1 font-mono text-xs">profiles_select_platform_staff</code>
+        策略限定为平台人员。按邮箱检索需要数据库提供受控视图/RPC（已作为待补项上报）。
       </Alert>
 
       {!canWrite ? (

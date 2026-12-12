@@ -181,7 +181,7 @@ flowchart LR
 
 | 类别 | 要求 | 实现现状 |
 |---|---|---|
-| 安全 | 全部业务表启用 RLS；权限最终由 RLS/RPC 裁决；`app_private` 不暴露 | 46 个迁移文件；`scripts/verify-db.mjs` 结构断言全部通过（RLS 开启、SECURITY DEFINER 固定 `search_path`、anon 无 `app_private` usage） |
+| 安全 | 全部业务表启用 RLS；权限最终由 RLS/RPC 裁决；`app_private` 不暴露 | 49 个迁移文件；`scripts/verify-db.mjs` 结构断言全部通过（14 项；RLS 开启、SECURITY DEFINER 固定 `search_path`、anon 无 `app_private` usage、27 个 RPC 存在） |
 | 隔离 | 跨机构返回 0 行；跨机构访问页面 404（不泄露存在性） | `getActiveOrgContext()` 非成员 `notFound()`；RLS 策略 |
 | 性能 | 列表分页；`org_id` + 状态/时间复合索引；判定函数 `STABLE` | `0401_index_optimization.sql` 补充 8 个部分索引 |
 | 可维护 | TypeScript strict、禁 `any`；类型集中 `@yanpb/database-types` | 已启用；`database.types.ts` 目前为**手写**契约（非 `supabase gen types` 产物，见 §9） |
@@ -239,17 +239,18 @@ flowchart LR
 
 | 项 | Phase 0 文档 | 实际实现 | 以谁为准 |
 |---|---|---|---|
-| 迁移清单 | `0001–0014` | 多出 forward-only 迁移 `0015_platform_roles_rpc.sql`（平台角色 RPC + profiles 平台可见策略） | 迁移 |
+| 迁移清单 | `0001–0014` | **实际 49 个**：另含 `0015_platform_roles_rpc`、`0016_invite_revoke`、`0111_section_item_insert_guard`、`0210_archive_assignment` 四个 forward-only 追加迁移 | 迁移 |
 | `app_private` | "0 表"，仅函数/视图 | 含 3 张内部表：`rate_limit_buckets`、`audit_retention_runs`、`org_quotas`（均 RLS + 不授予客户端） | 迁移 |
 | `profiles` 读策略 | 仅本人；同机构展示名通过视图/RPC | 追加 `profiles_select_platform_staff`：平台 staff 可读全部 profiles（表内无邮箱列） | 迁移 |
-| RPC 命名/签名 | `create_organization(name, slug)`、`register_submission(...)` 等简写 | 实际参数名带 `p_` 前缀，且参数个数/默认值以迁移为准（见 `docs/API_REFERENCE.md`） | 迁移 |
+| RPC 命名/签名 | `create_organization(name, slug)`、`register_submission(...)` 等简写 | 实际参数名带 `p_` 前缀，且参数个数/默认值以迁移为准（共 27 个 RPC，见 `docs/API_REFERENCE.md`） | 迁移 |
 | 应用分层 | 设计有 `apps/training-hub/services/*` 用例层 | 实际按 `features/<domain>/{actions,queries}.ts` 组织，无 `services/` 目录 | 代码 |
 | 数据库类型 | `supabase gen types` 生成物 | `packages/database-types/src/database.types.ts` 为手写契约（注释说明接入真实项目后可一键替换），`Relationships` 为空 | 代码 |
-| 邀请码撤销 | `invites.revoked_at` 可写 | 迁移只有 `select` 策略/GRANT，应用端 `features/invites/actions.ts` 直接 UPDATE `revoked_at` → 会被数据库拒绝（**待修复**：新增撤销 RPC 或授权） | 迁移为真相，代码待修 |
-| 任务归档 | `status` 由 RPC/策略管理 | 应用端 `features/assignments/actions.ts` 直接 UPDATE `status='archived'`，但 0205 未授予 `status` 列 UPDATE 权限（**待修复**：改 RPC） | 迁移为真相，代码待修 |
-| 平台角色授予 | 仅受控 SQL | 0015 提供 `grant_platform_role`/`revoke_platform_role` RPC；但 `features/admin/actions.ts` 仍用 service_role 直写表 + 审计（**功能重复**，建议统一走 RPC） | 迁移为真相，代码待切 |
+| 邀请码撤销 | `invites.revoked_at` 可写 | **已修复（0016）**：列级 `grant update (revoked_at)` + RLS 策略 `invites_update_revoke`（owner/admin/coach，仅未撤销→非空 revoked_at）；无新 RPC | 迁移 |
+| 任务归档 | `status` 由 RPC/策略管理 | **已修复（0210 + 应用端）**：新增 `training.archive_assignment(uuid)`（仅 draft/closed 可归档，published 需先结束，写审计）；任务详情页已提供归档按钮 | 迁移/代码 |
+| 平台角色授予 | 仅受控 SQL | **已修复**：0015 提供 `grant_platform_role`/`revoke_platform_role` RPC，`features/admin/actions.ts` 已切换（无 service_role 直写） | 迁移/代码 |
+| 已发布版本不可变 | 设计"发布后不可变" | **已补齐（0111）**：0105 只拦 UPDATE/DELETE，0111 新增 INSERT 守卫（只允许写 `draft` 版本） | 迁移 |
 | 邮件回跳 | `supabase/config.toml` 配 `/auth/callback` | 应用无 `/auth/callback` 路由；密码重置实际回跳 `/reset-password`，`/reset-password` 客户端交换 recovery code | 代码 |
-| README 状态 | 仍写"当前仅 PHASE 0 文档、无应用代码" | 仓库已有完整应用与 46 个迁移 | 代码 |
+| README 状态 | 仍写"当前仅 PHASE 0 文档、无应用代码" | 仓库已有完整应用与 49 个迁移（README 由 lead 维护） | 代码 |
 
 ---
 

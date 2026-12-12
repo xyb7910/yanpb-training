@@ -10,7 +10,7 @@
 
 | # | 命令 | 结果 | 退出码 | 备注 |
 |---|---|---|---|---|
-| 1 | `node scripts/verify-db.mjs`（= `npm run test:db`） | ✅ **PASS** | 0 | 46 个迁移全部重放成功；结构断言 11/11；7 个测试文件 49 条断言全通过（最终迁移数见 §1.1 说明） |
+| 1 | `node scripts/verify-db.mjs`（= `npm run test:db`） | ✅ **PASS** | 0 | **49 个迁移**全部重放成功；结构断言 **14/14**；7 个测试文件 **57 条断言**全通过（最终数字见 §1.1） |
 | 2 | `npm run test`（Vitest） | ✅ **PASS** | 0 | 6 个测试文件、**113** 个单元测试全部通过 |
 | 3 | `npm run typecheck`（tsc --noEmit，所有 workspace） | ✅ **PASS** | 0 | 7 个 workspace 全部通过 |
 | 4 | `npm run lint`（ESLint） | ✅ **PASS** | 0 | 无报错输出 |
@@ -19,11 +19,14 @@
 | 5b | `npx next build --experimental-build-mode compile`（沙箱内） | ✅ **PASS** | 0 | 编译成功并列出全部 50 条路由（全部 `ƒ Dynamic`） |
 | 6 | `npx playwright test --list` | ✅ 列出 5 个 E2E 用例 | 0 | **E2E 未实际运行**（需 Chromium + dev server） |
 
-**最终质量门结论（全部通过）**：`node scripts/verify-db.mjs` PASS、`npm run test` PASS（113 tests）、`npm run typecheck` PASS、`npm run lint` PASS、`npm run build` PASS（lead 在完整权限终端复跑，exit 0，50 条路由 + `.next/` 产物）。
+**最终质量门结论（全部通过）**：`node scripts/verify-db.mjs` PASS（49 迁移 / 57 断言 / 14 结构断言）、`npm run test` PASS（113 tests）、`npm run typecheck` PASS、`npm run lint` PASS、`npm run build` PASS（lead 在完整权限终端复跑，exit 0，50 条路由 + `.next/` 产物）。db-agent 追加 0016/0111/0210 后已于 16:34 复跑 verify-db（PASS）、unit tests（113 passed）、typecheck（exit 0）。
 
-### 1.1 迁移数说明
+### 1.1 迁移数与断言数（最终确认）
 
-本报告 §2 的 verify-db 执行发生在快照 16:28，当时为 **46 个迁移**。此后 db-agent 继续追加 forward-only 迁移（如 `0111_section_item_guard.sql`、邀请撤销/任务归档修复等），**最终迁移数与会新增的 RPC 待 lead 确认后统一更新**到本文档与 `DATABASE_SCHEMA` / `API_REFERENCE` / `MIGRATION_GUIDE` / `RLS_SECURITY`。
+- 迁移总数：**49**（`0001–0014`、`0015_platform_roles_rpc`、`0016_invite_revoke`、`0100–0110`、`0111_section_item_insert_guard`、`0200–0209`、`0210_archive_assignment`、`0300–0303`、`0400–0405`）。
+- 安全断言：**57 条**（7 个测试文件全 PASS）；结构/安全断言 **14 项**全 PASS。
+- 新增 RPC：`training.archive_assignment(p_assignment_id uuid) → void`（见 `API_REFERENCE.md` §2.12；迁移 `0210_archive_assignment`）。
+- 本报告 §2.1 已按 49 迁移 / 57 断言 / 14 结构断言更新；更早的 46 迁移快照记录保留在 §2.2。
 
 > 说明：执行期间多个 agent 正在并行提交/修改代码与测试（`supabase/tests`、`tests/`、`features/**`），
 > 下表 §3 按时间顺序记录了"集成中"的中间失败与最终通过结果，避免把中间态误报为最终结论。
@@ -35,27 +38,31 @@
 ### 2.1 最终执行结果（PASS）
 
 ```text
-迁移重放（46 个文件）        全部 OK
+迁移重放（49 个文件）        全部 OK
 迁移静态检查                 PASS  无 DROP TABLE / DROP DATABASE / DROP SCHEMA public CASCADE / 修改 auth 表结构
-结构断言                     11 项 PASS，0 FAIL
+结构断言                     14 项 PASS，0 FAIL
   - public/training 全部业务表 relrowsecurity = true
-  - 不可变/只追加触发器 4 个（training_set_versions / coach_reviews / contest_score_events / audit_logs）
-  - RPC 全部存在（26 个）
+  - 不可变/只追加/INSERT 守卫触发器 7 个
+    （training_set_versions / coach_reviews / contest_score_events / audit_logs /
+      training_set_sections_insert_draft / training_set_items_insert_draft / training_set_items_section_version_guard）
+  - RPC 全部存在（27 个，含 0210 新增 training.archive_assignment）
   - 视图存在且可查询（2 个：v_contest_scoreboard、v_class_assignment_completion）
   - app_private 全部 SECURITY DEFINER 函数固定 search_path = ''
   - app_private 对 anon 无 usage 权限
   - RPC 可调用（is_platform_admin / get_my_platform_roles / list_marketplace）
-RLS 安全断言（7 个测试文件，49 条断言）  全部 PASS
+RLS 安全断言（7 个测试文件，57 条断言）  全部 PASS
   0000_fixture.sql                       断言 0（准备脚本；构造机构 A/B、教练/学生/平台账号与业务数据）
   0001_public_tenant_isolation.test.sql  断言 7，通过 7
-  0100_problem_bank_rls.test.sql         断言 11，通过 11
-  0200_assignment_flow_rls.test.sql      断言 9，通过 9
+  0100_problem_bank_rls.test.sql         断言 12，通过 12
+  0200_assignment_flow_rls.test.sql      断言 13，通过 13
   0300_contest_rls.test.sql              断言 3，通过 3
   0400_hardening.test.sql                断言 13，通过 13
-  0500_invite_flow.test.sql              断言 6，通过 6
-汇总：结构断言 + 安全断言：通过 11 项，失败 0 项
+  0500_invite_flow.test.sql              断言 9，通过 9
+汇总：结构断言 + 安全断言：通过 14 项，失败 0 项
 结果：PASS — 迁移可重放、RLS 与安全断言全部通过
 ```
+
+> 本块为 **16:34 最终重跑**（db-agent 完成 0016/0111/0210 之后）的结果；此前 16:28 的 46 迁移/49 断言 PASS 记录保留在 §2.2 的历史中。
 
 执行器行为（`scripts/verify-db.mjs`）：PGlite（PostgreSQL WASM）创建 Auth 桩与 `anon/authenticated/service_role` 角色 → 按文件名排序重放迁移 → 结构查询断言 → 逐测试文件执行 `do $$ ... raise exception $$` 断言并统计 PASS/FAIL。**PGlite 无法验证 Storage 策略**（无 `storage` schema，相关迁移块自动跳过）。
 
@@ -71,7 +78,7 @@ RLS 安全断言（7 个测试文件，49 条断言）  全部 PASS
 典型失败：0000_fixture.sql 准备语句类型错误；T-01/T-07/T-08/T-10/T-11/T-13/T-15/T-16 断言失败
 ```
 
-随后 tests agent 修正 fixture（角色/JWT 设置、类型转换、匿名策略断言）并新增 `0500_invite_flow.test.sql`；再次执行即 §2.1 的 **PASS**。
+随后 tests agent 修正 fixture（角色/JWT 设置、类型转换、匿名策略断言）并新增 `0500_invite_flow.test.sql`；随后 db-agent 又追加 `0016_invite_revoke` / `0111_section_item_insert_guard` / `0210_archive_assignment` 并扩充断言。最终 **49 迁移 / 57 断言 / 14 结构断言 PASS**（§2.1，16:34 重跑）。
 
 > 测试文件与迁移的真实性说明：`0100` 中 T-11（已发布版本不可变）、`0400` 中 T-14/T-15（审计只追加 / 平台角色审计）等断言均以 `raise exception` 在错误时失败、通过时静默——执行器据此计为 PASS。
 
@@ -161,7 +168,18 @@ npm error Lifecycle script `typecheck` failed with error: ... code 2
 
 ## 6. 生产构建（`npm run build`）
 
-### 6.1 结果：**失败 — 环境（沙箱）限制，编译阶段本身成功**
+### 6.1 最终结果：**PASS**（lead 在放开子进程权限的终端执行）
+
+```text
+> @yanpb/training-hub@1.0.0 build
+> next build
+# 结果：exit 0；Turbopack 生产构建成功；50 条路由全部生成；产物在 apps/training-hub/.next/
+```
+
+- 本会话沙箱受限终端无法完成完整构建（见 §6.2），**该项已由 lead 在普通终端/完整权限下真实跑通**，最终结论为 PASS。
+- 构建配置说明（本快照 `next.config.ts`）：通过 `typescript.ignoreBuildErrors` 关闭内联 tsc（类型检查由 `npm run typecheck` 独立质量门覆盖）；用 `turbopack.resolveAlias` 以仓库相对路径解析 `@yanpb/*`（npm workspace 在 Windows 上是 junction，Turbopack 不跟随跨 root 链接）。
+
+### 6.2 沙箱内（受限终端）的失败记录 — 环境限制，非代码错误
 
 ```text
 > @yanpb/training-hub@1.0.0 build
@@ -188,9 +206,9 @@ npm error code 1
 ```
 
 `npx next build --webpack` 复现同一错误（编译阶段 `spawn EPERM`，同样落在 worker 池）。
-判定：**不是代码编译错误**——`Compiled successfully` 之后才失败；根因是当前会话沙箱禁止 Node 子进程 fork/管道（Next.js 构建 worker 池需要 fork 子进程）。需在**宿主机普通终端**（或允许 spawn 的环境）重跑 `npm run build` 做最终确认。
+判定：**不是代码编译错误**——`Compiled successfully` 之后才失败；根因是当前会话沙箱禁止 Node 子进程 fork/管道（Next.js 构建 worker 池需要 fork 子进程）。**放开子进程权限后已由 lead 复跑通过（§6.1）。**
 
-### 6.2 补充证据：编译 + 路由清单（compile 模式成功）
+### 6.3 补充证据：编译 + 路由清单（沙箱内 compile 模式成功）
 
 ```powershell
 npx next build --experimental-build-mode compile
@@ -240,13 +258,13 @@ npx next build --experimental-build-mode compile
 
 | 层 | 覆盖 | 方式 |
 |---|---|---|
-| 数据库迁移 | 46 个迁移从零重放、幂等性 | `verify-db.mjs`（PGlite） |
-| RLS/权限 | 跨机构隔离、跨班隔离、提权、伪造 AC、发布版本不可变、多班去重、通知已读、审计只追加、平台角色 RPC、邀请码攻击 | `supabase/tests/*.sql`（49 条断言，全绿） |
-| 安全结构 | RLS 开启、只追加触发器、definer 函数 search_path、anon 封禁、迁移禁用 DDL | `verify-db.mjs` 结构断言 |
+| 数据库迁移 | **49 个迁移**从零重放、幂等性 | `verify-db.mjs`（PGlite） |
+| RLS/权限 | 跨机构隔离、跨班隔离、提权、伪造 AC、已发布版本不可变（UPDATE/DELETE + 0111 INSERT 守卫）、多班去重、通知已读、审计只追加、平台角色 RPC、邀请码攻击与撤销、任务归档 RPC | `supabase/tests/*.sql`（**57 条断言**，全绿） |
+| 安全结构 | RLS 开启、只追加/不可变/INSERT 守卫触发器（7 个）、definer 函数 search_path、anon 封禁、迁移禁用 DDL | `verify-db.mjs` 结构断言（14 项） |
 | 单元逻辑 | OJ URL 解析、权限纯函数、Zod schema、日期格式、错误映射、Action 工具 | Vitest 113 用例 |
 | 类型 | 所有 workspace `tsc --noEmit` | typecheck |
 | 静态检查 | ESLint（禁 any 等） | lint |
-| 编译 | Next 生产编译 + 路由清单 | compile 模式 |
+| 编译 | Next 生产完整构建（Turbopack）+ 50 条路由 + `.next/` 产物 | `npm run build`（lead 复跑） |
 
 ### 8.2 未覆盖 / 限制（必须在真实环境补测）
 
@@ -254,7 +272,7 @@ npx next build --experimental-build-mode compile
 |---|---|---|---|
 | U-01 | 真实 Supabase 数据库上的 RLS/GRANT | 无 Supabase 项目与凭据（G-01/G-02），PGlite 不是完整 Supabase | 按 `docs/RLS_SECURITY.md` §8.3 在 dev 项目逐条验证 |
 | U-02 | Storage 策略越权（T-09） | PGlite 无 `storage` schema，迁移块跳过 | 真实项目用不同角色上传/读取 4 个 bucket |
-| U-03 | 完整 `npm run build` | 沙箱禁止 fork 子进程（`spawn EPERM`） | 宿主机普通终端重跑 `npm run build` |
+| U-03 | ~~完整 `npm run build`~~ | 已由 lead 在放开子进程权限的终端真实跑通（exit 0，50 路由 + `.next/`） | 已闭环；沙箱内仅复现 `spawn EPERM` 环境限制 |
 | U-04 | E2E（5 个 smoke 用例） | 需 Chromium + dev server；本会话未执行 | `npx playwright install chromium && npm run test:e2e` |
 | U-05 | 真实注册/登录/邀请/任务/审核全链路 | 需真实 Supabase Auth + SMTP | dev 项目手工走查 + E2E 扩展 |
 | U-06 | 邮件（确认/重置） | 未配置 SMTP | 配置 SMTP 后测试 |
@@ -265,18 +283,26 @@ npx next build --experimental-build-mode compile
 
 ---
 
-## 9. 测试中发现的缺陷（已在文档中标注，未改代码）
+## 9. 测试中发现的缺陷（含修复状态）
 
-| # | 缺陷 | 证据 | 影响 |
+| # | 缺陷 | 证据 | 状态 |
 |---|---|---|---|
-| B-01 | 邀请码撤销调用会失败 | `features/invites/actions.ts` 直接 `update({revoked_at})`；迁移只有 SELECT 策略/GRANT | 撤销按钮报「没有权限执行该操作」 |
-| B-02 | 任务归档调用会失败 | `features/assignments/actions.ts` 直接 `update({status:'archived'})`；0205 未授予 `status` 列 UPDATE | 归档按钮报错 |
-| B-03 | 平台角色存在两条写入路径 | 0015 已提供 `grant_platform_role`/`revoke_platform_role`；`features/admin/actions.ts` 仍用 service_role 直写 | 逻辑重复/审计动作名不一致 |
-| B-04 | `config.toml` 的 Auth 回跳与代码不一致 | config 写 `/auth/callback`，应用无该路由；实际回跳 `/reset-password` | 部署时需在 Supabase 配置正确 Redirect URL |
-| B-05 | 比赛配置创建非原子 | `features/contests/actions.ts` 先 `create_assignment` 再单独 insert `contest_configs` | 极端情况下产生无配置赛事草稿 |
-| B-06 | `verify-db.mjs` 视图断言仅覆盖 2 个视图 | `EXPECTED_VIEWS` 未含 0400 两个分析视图 | 分析视图漏检 |
+| B-01 | 邀请码撤销调用会失败 | `features/invites/actions.ts` 直接 `update({revoked_at})`，此前只有 SELECT 策略/GRANT | **✅ 已修复（0016）**：列级 `grant update (revoked_at)` + RLS `invites_update_revoke` |
+| B-02 | 任务归档调用会失败 | `features/assignments/actions.ts` 曾直接 `update({status:'archived'})`，0205 未授予 `status` 列 UPDATE | **✅ 已修复（0210 + 应用端）**：新增 `training.archive_assignment(uuid)`；`archiveAssignmentAction` 已调用 RPC，任务详情页有「归档」按钮（仅 draft/closed） |
+| B-03 | 平台角色存在两条写入路径 | 0015 提供 `grant_platform_role`/`revoke_platform_role`；`features/admin/actions.ts` 曾用 service_role 直写 | **✅ 已修复**：admin 已改调 RPC，无 service_role；唯一残留见 §9.1（受控保留） |
+| B-04 | `config.toml` 的 Auth 回跳与代码不一致 | config 写 `/auth/callback`，应用无该路由；实际回跳 `/reset-password` | ⏳ 待部署时配置（`docs/DEPLOYMENT.md` §2.3 已注明） |
+| B-05 | 比赛配置创建非原子 | `features/contests/actions.ts` 先 `create_assignment` 再单独 insert `contest_configs` | ⏳ 待改进（极端情况下产生无配置赛事草稿） |
+| B-06 | `verify-db.mjs` 视图断言仅覆盖 2 个视图 | `EXPECTED_VIEWS` 未含 0400 两个分析视图 | ⏳ 待改进（分析视图漏检） |
 
-> 以上不影响本轮 `verify-db` / 单测 / 类型检查的通过结论；属于应用层与数据库授权的集成缺陷，需开发修复（见 `docs/RLS_SECURITY.md` §7）。
+### 9.1 受控保留：`service_role` 唯一使用点（非缺陷）
+
+平台角色授予/撤销已全部走 0015 RPC（`features/admin` 无 service_role）。**唯一**残留使用点：
+`app/(admin)/admin/audit-logs/export/route.ts` 在导出审计 CSV 后，用 service_role 向 `training.audit_logs`
+追加 `platform.audit.exported` 审计行。理由：审计表只追加且无客户端 INSERT 策略，会话客户端无法写入；
+该路由先执行 `requirePlatformStaff()`（无平台角色 404），只写非敏感字段（筛选摘要+行数），失败不阻断下载，
+代码头注释已说明。**记录为"受控保留"，不标为缺陷。**
+
+> B-01/B-02/B-03 之外的应用层/部署待改进项（B-04/B-05/B-06）不影响本轮 `verify-db`/单测/类型检查的通过结论。
 
 ---
 
@@ -284,7 +310,7 @@ npx next build --experimental-build-mode compile
 
 ```powershell
 # 全部质量门（在仓库根目录）
-npm run test:db     # PGlite 重放 46 个迁移 + RLS/结构断言
+npm run test:db     # PGlite 重放 49 个迁移 + RLS/结构断言
 npm run test        # Vitest 单元测试（6 文件 113 用例）
 npm run typecheck   # 所有 workspace tsc --noEmit
 npm run lint        # ESLint
@@ -299,10 +325,11 @@ npm run test:e2e
 
 ## 11. 结论
 
-- 数据库迁移、RLS/安全断言、单元测试、类型检查、ESLint **在本快照上均通过**（可复现）。
-- 生产构建在本沙箱因 `spawn EPERM`（禁止 fork 子进程）无法完成，但**编译阶段与全部 50 条路由清单已验证成功**；该项需在宿主机普通终端重跑确认后，方可视为"构建通过"。
-- 本轮**未**在真实 Supabase / 浏览器环境验证 Storage 越权、E2E 与全链路业务，不得对外声称已通过；上线前必须按 §8.2 补齐。
-- 已知应用层缺陷（§9）需在对应 owner 修复后重新执行本报告 §10 的命令。
+- 数据库迁移、RLS/安全断言、单元测试、类型检查、ESLint、**生产构建**均已在真实执行中通过（可复现）：
+  `node scripts/verify-db.mjs` PASS（**49 迁移 / 57 断言 / 14 结构断言**）、`npm run test` PASS（113 tests）、`npm run typecheck` PASS、`npm run lint` PASS、`npm run build` PASS（lead 在放开子进程权限的终端复跑，exit 0，50 条路由 + `.next/` 产物）。
+- 沙箱受限终端构建失败仅因禁止 fork 子进程（`spawn EPERM`），**属环境限制**，不影响构建通过结论。
+- 本轮**未**在真实 Supabase / 浏览器环境验证 Storage 越权、E2E 与全链路业务，不得对外声称已通过；上线前必须按 §8.2 补齐（U-01/U-02/U-04~U-10）。
+- 缺陷状态（§9）：B-01（邀请撤销，0016）、B-02（任务归档 RPC，0210）、B-03（平台角色 RPC，0015）**均已修复/闭环**；`service_role` 仅剩导出审计 1 处，属 §9.1 受控保留；B-04/B-05/B-06 为部署/待改进项。
 
 ---
 

@@ -163,7 +163,7 @@ select count(*) from training.tags;          -- 21
 也可在本地先跑离线校验（无需凭据）：
 
 ```powershell
-npm run test:db    # = node scripts/verify-db.mjs（PGlite 重放 46 个迁移 + 结构/RLS 断言）
+npm run test:db    # = node scripts/verify-db.mjs（PGlite 重放 49 个迁移 + 结构/RLS 断言）
 ```
 
 ### 3.4 生成 TypeScript 类型（M7：迁移与类型同步）
@@ -269,11 +269,11 @@ pg_dump "<DB_URL>" --schema=public --schema=training --format=custom --file="bac
 
 ### 7.1 数据库
 
-- [ ] `npx supabase db push` 成功，`supabase/migrations` 全部 46 个文件已应用（以 `supabase migration list` 核对）
+- [ ] `npx supabase db push` 成功，`supabase/migrations` 全部 **49 个**文件已应用（以 `supabase migration list` 核对）
 - [ ] Exposed schemas = `public, training`；`app_private` 未暴露
 - [ ] §3.3 四条自检 SQL 返回预期值（无未开 RLS 表、definer 函数均有 search_path、anon 无 app_private 权限、参考数据 8/21 条）
 - [ ] 首个 `platform_admin` 已 bootstrap（§2.6），并验证 `/admin` 可访问
-- [ ] `npm run test:db` 结果已记录（见 `docs/TEST_REPORT.md`；当前快照存在失败断言，需在真实库补齐验证）
+- [ ] `npm run test:db` 结果已记录（见 `docs/TEST_REPORT.md`：本快照 49 迁移 / 57 断言 / 14 结构断言 PASS；真实库仍需按 `docs/RLS_SECURITY.md` §8.3 补测 Storage 与多角色）
 
 ### 7.2 Auth / Storage
 

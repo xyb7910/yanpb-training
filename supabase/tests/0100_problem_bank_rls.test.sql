@@ -126,7 +126,7 @@ declare
 begin
   select v.id into v_version
   from training.training_set_versions v
-  where v.training_set_id = '00000000-0000-0000-0000-000000004001'
+  where v.training_set_id = '00000000-0000-0000-0000-000000004002'
     and v.status = 'draft'
   limit 1;
 

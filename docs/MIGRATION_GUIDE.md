@@ -1,7 +1,7 @@
 # MIGRATION_GUIDE — 迁移与建库指南
 
 > 文档版本 2026-12-12 · 对应仓库快照。
-> 事实来源：`supabase/migrations/*.sql`（46 个文件）、`supabase/seed.sql`、`supabase/config.toml`、`scripts/verify-db.mjs`。
+> 事实来源：`supabase/migrations/*.sql`（**49 个文件**）、`supabase/seed.sql`、`supabase/config.toml`、`scripts/verify-db.mjs`。
 > 设计依据：`docs/database/migration-plan.md`（Phase 0 原则：Forward-only、只增不改、生产人工执行、备份 + PITR）。
 
 ---
@@ -18,7 +18,7 @@ npm run test:db      # = node scripts/verify-db.mjs
 `scripts/verify-db.mjs` 会：
 
 1. 创建 Auth 桩（`auth.users`、`auth.uid()`）与 `anon`/`authenticated`/`service_role` 角色；
-2. 按文件名排序重放 `supabase/migrations/*.sql`（46 个）；
+2. 按文件名排序重放 `supabase/migrations/*.sql`（**49 个**）；
 3. 执行结构断言（RLS 开启、只追加触发器、RPC/视图存在、`search_path`、`app_private` 封禁、迁移禁用语句检查）；
 4. 逐个执行 `supabase/tests/*.sql` 断言并汇总 PASS/FAIL（结果见 `docs/TEST_REPORT.md`）。
 
@@ -53,11 +53,14 @@ npx supabase gen types typescript --linked > packages/database-types/src/databas
 
 ---
 
-## 2. 迁移清单（46 个，执行顺序 = 文件名字典序）
+## 2. 迁移清单（**49 个**，执行顺序 = 文件名字典序）
+
+> 下表序号 `1–46` 为初始 46 个迁移的文档序号；后续 forward-only 追加的 3 个迁移以 `15b / 26b / 36b` 插入，
+> 实际执行顺序仍由文件名字典序决定（`0016` 在 `0015` 后、`0111` 在 `0110` 后、`0210` 在 `0209` 后）。
 
 命名规范：`<编号>_<领域>_<动作>.sql`；`0001–0099` 身份/租户，`0100–0199` 题库/题单，`0200–0299` 任务/执行，`0300–0399` 模拟赛，`0400–0499` 分析/加固。
 
-### 2.1 Phase 1 — 身份与租户底座（0001–0015）
+### 2.1 Phase 1 — 身份与租户底座（0001–0016）
 
 | # | 文件 | 内容 |
 |---|---|---|
@@ -76,8 +79,9 @@ npx supabase gen types typescript --linked > packages/database-types/src/databas
 | 13 | `0013_seed_reference_phase1.sql` | 占位（不 seed 业务数据，仅 `raise notice`） |
 | 14 | `0014_types_and_docs.sql` | 表/列注释（便于类型生成与文档） |
 | 15 | `0015_platform_roles_rpc.sql` | 追加 `profiles_select_platform_staff`；`grant_platform_role` / `revoke_platform_role`（受审计、禁止撤销最后一个 admin） |
+| 15b | `0016_invite_revoke.sql` | **邀请码撤销授权**：列级 `grant update (revoked_at)` + RLS 策略 `invites_update_revoke`（owner/admin/coach，仅未撤销→非空 `revoked_at`）；**不新增 RPC**（应用端直接 UPDATE） |
 
-### 2.2 Phase 2 — 题库与市场（0100–0110）
+### 2.2 Phase 2 — 题库与市场（0100–0111）
 
 | # | 文件 | 内容 |
 |---|---|---|
@@ -92,8 +96,9 @@ npx supabase gen types typescript --linked > packages/database-types/src/databas
 | 24 | `0108_rpc_copy_public_set.sql` | `training.copy_public_training_set`（独立副本 + copies 记录 + 审计） |
 | 25 | `0109_reference_data.sql` | 生产参考数据：OJ 平台 8 条 + 标签 21 条（幂等 upsert） |
 | 26 | `0110_storage_evidence.sql` | `submission-evidence` 私有 bucket（策略在 0209 追加） |
+| 26b | `0111_section_item_insert_guard.sql` | **已发布版本子项 INSERT 守卫**：`training_set_sections`/`training_set_items` 只能写入 `draft` 版本；items 的 `section_id` 必须与 `version_id` 同版本（补 0105 只拦 UPDATE/DELETE 的缺口） |
 
-### 2.3 Phase 3 — 任务与执行（0200–0209）
+### 2.3 Phase 3 — 任务与执行（0200–0210）
 
 | # | 文件 | 内容 |
 |---|---|---|
@@ -107,6 +112,7 @@ npx supabase gen types typescript --linked > packages/database-types/src/databas
 | 34 | `0207_rpc_create_assignment.sql` | `training.create_assignment(p_payload jsonb)`：targets → 接收人去重 → 来源 → 题目快照 → 进度初始化（含 idempotency_key） |
 | 35 | `0208_rpc_submission_flow.sql` | `recalculate_progress`（触发器）、`register_submission`、`review_submission` |
 | 36 | `0209_rpc_notify.sql` | `publish_assignment`、`close_assignment`、`mark_notification_read`；通知 RLS；`submission-evidence` 对象策略 |
+| 36b | `0210_archive_assignment.sql` | **`training.archive_assignment(p_assignment_id uuid)`**：SECURITY DEFINER；`can_manage_assignment` 校验；仅 draft/closed 可归档（published 抛 22023），已归档幂等；写审计 `assignment.archived` |
 
 ### 2.4 Phase 4 — 模拟赛（0300–0303）
 
@@ -136,7 +142,7 @@ npx supabase gen types typescript --linked > packages/database-types/src/databas
 
 | 原则 | 落地 |
 |---|---|
-| 只增不改 | 已合并到 `main` 的迁移文件不得修改；修正用新迁移（`0015` 即 forward-only 追加示例） |
+| 只增不改 | 已合并到 `main` 的迁移文件不得修改；修正用新迁移（追加示例：`0015_platform_roles_rpc`、`0016_invite_revoke`、`0111_section_item_insert_guard`、`0210_archive_assignment`） |
 | Forward-only | 不写 down 迁移；失败用新迁移修复或 PITR 恢复 |
 | 幂等/可重放 | `create ... if not exists`、`create or replace function`、`drop policy if exists`、`on conflict do update` |
 | 自包含 | 一个文件一个主题；表结构与 RLS/GRANT 分文件（Phase 1 例外：0001–0009 序列化拆分） |
@@ -259,7 +265,7 @@ select n.nspname, c.relname from pg_class c
 
 ## 7. 迁移完成定义（DoD）
 
-1. `supabase db reset`（或空库 `db push`）从零重放 46 个迁移无报错；
+1. `supabase db reset`（或空库 `db push`）从零重放 **49 个**迁移无报错；
 2. `npm run test:db` 可离线重放并通过结构断言（安全断言全绿为上线门槛）；
 3. 每张业务表：RLS 开启 + 策略存在 + GRANT 匹配；
 4. `supabase gen types` 产物与迁移同步（当前手写契约待切换）；

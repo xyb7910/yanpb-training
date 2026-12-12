@@ -1,4 +1,4 @@
-# Yanpb Training Hub
+﻿# Yanpb Training Hub
 
 **Competitive Programming Training Platform** — 多机构信息学竞赛训练管理 SaaS
 
@@ -38,7 +38,7 @@ packages/
   shared-validation/        Zod schema 与表单解析
   auth-helpers/             角色层级纯函数
 supabase/
-  migrations/               48 个版本化迁移（public 7 + training 24 表、RLS、RPC、视图）
+  migrations/               49 个版本化迁移（public 7 + training 24 表、RLS、RPC、视图）
   tests/                    SQL 安全断言（跨机构隔离、越权、伪造成绩等）
   seed.sql                  参考数据（OJ 平台、知识点标签）
 scripts/verify-db.mjs       PGlite 真实 Postgres 重放迁移 + 跑安全断言
@@ -80,7 +80,7 @@ npm run build        # 生产构建（Turbopack；需可启动子进程的终端
 npm run typecheck    # 全部 workspace tsc --noEmit
 npm run lint         # ESLint（禁止 any）
 npm run test         # Vitest 单测（113）
-npm run test:db      # PGlite 重放 48 个迁移 + 49 条安全断言
+npm run test:db      # PGlite 重放 49 个迁移 + 57 条安全断言
 npm run test:e2e     # Playwright（需 dev server + Chromium）
 ```
 

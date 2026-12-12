@@ -77,6 +77,7 @@ const EXPECTED_FUNCTIONS = [
   { schema: "training", name: "freeze_contest" },
   { schema: "training", name: "mark_notification_read" },
   { schema: "training", name: "list_marketplace" },
+  { schema: "training", name: "archive_assignment" },
 ];
 
 const EXPECTED_VIEWS = [

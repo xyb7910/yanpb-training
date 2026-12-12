@@ -533,6 +533,7 @@ export type Database = {
       create_assignment: { Args: { p_payload: Json }; Returns: string };
       publish_assignment: { Args: { p_assignment_id: string }; Returns: undefined };
       close_assignment: { Args: { p_assignment_id: string }; Returns: undefined };
+      archive_assignment: { Args: { p_assignment_id: string }; Returns: undefined };
       register_submission: {
         Args: {
           p_assignment_id: string;

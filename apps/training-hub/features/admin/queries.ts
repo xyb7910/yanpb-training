@@ -3,17 +3,16 @@
  *
  * Conventions (see AGENTS.md §3):
  * - every query goes through the request-scoped server client so RLS applies;
- * - the one exception is the `public.profiles` directory read, which has no
- *   platform-staff policy yet — see `createDirectoryClient()` below;
+ *   migration 0015 adds `profiles_select_platform_staff`, therefore platform
+ *   staff can read the profile directory (display name/avatar, no email column)
+ *   with the normal session client — no service_role client is used here;
  * - no embedded/relations selects — ids are collected first and resolved with
  *   follow-up `.in(...)` queries (hand-authored database types have no relations);
  * - every function returns a Chinese, user-facing error string instead of throwing.
  */
 import type { AuditLog, OrganizationRow, Profile, TrainingSetPublication } from "@yanpb/database-types";
 import { ORG_ROLE_LABELS, PAGE_SIZE, type OrgRoleName } from "@yanpb/shared-types";
-import { requirePlatformStaff } from "@/lib/auth/session";
 import { logServerError, toUserMessage } from "@/lib/errors";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerClient, createTrainingClient } from "@/lib/supabase/server";
 import {
   lastMonthBuckets,
@@ -42,44 +41,14 @@ function uniqueIds(values: Array<string | null | undefined>): string[] {
   return Array.from(new Set(values.filter((value): value is string => typeof value === "string" && value.length > 0)));
 }
 
-/**
- * Platform-staff directory client (read-only, service_role).
- *
- * Why elevated access is required:
- * - `public.profiles` RLS only exposes the caller's own row (`profiles_select_self`
- *   in `supabase/migrations/0009_rls_public.sql`). Platform staff have no policy
- *   (nor view/RPC) that lets them read the user directory needed by
- *   `/admin/users` and by every "who did what" name lookup (audit actor,
- *   training-set author, organization creator).
- * - This helper is read-only and only selects presentation columns
- *   (`id`, `display_name`, `avatar_url`, `created_at`); it never reads emails
- *   (`auth.users`) and never writes.
- * - Explicit authorization check: `requirePlatformStaff()` runs first, therefore
- *   a non-platform caller receives a 404 before the elevated client is created.
- * - If `SUPABASE_SERVICE_ROLE_KEY` is missing, it degrades to the RLS-bound
- *   session client (names show "—") instead of crashing the page.
- *
- * TODO(db): replace with a platform-staff SELECT policy on `public.profiles`, or
- * a SECURITY DEFINER directory view/RPC, then drop the service-role client here.
- */
-async function createDirectoryClient(): Promise<ServerClient> {
-  await requirePlatformStaff();
-  try {
-    return createAdminClient();
-  } catch (error) {
-    logServerError("admin.directory.service_role", error);
-    return createServerClient();
-  }
-}
-
-/** Best-effort profile display names (read through the platform directory client). */
+/** Best-effort profile display names (platform staff can read profiles via RLS, 0015). */
 async function loadProfileNames(
-  directory: ServerClient,
+  client: ServerClient,
   ids: Array<string | null | undefined>,
 ): Promise<Map<string, string>> {
   const unique = uniqueIds(ids);
   if (unique.length === 0) return new Map();
-  const { data, error } = await directory.from("profiles").select("id, display_name").in("id", unique);
+  const { data, error } = await client.from("profiles").select("id, display_name").in("id", unique);
   if (error) {
     logServerError("admin.profiles.names", error);
     return new Map();
@@ -111,15 +80,11 @@ export type AdminAuditRow = {
   orgName: string | null;
 };
 
-async function resolveAuditRows(
-  client: ServerClient,
-  directory: ServerClient,
-  logs: AuditLog[],
-): Promise<AdminAuditRow[]> {
+async function resolveAuditRows(client: ServerClient, logs: AuditLog[]): Promise<AdminAuditRow[]> {
   if (logs.length === 0) return [];
   const [actorNames, orgNames] = await Promise.all([
     loadProfileNames(
-      directory,
+      client,
       logs.map((log) => log.actor_id),
     ),
     loadOrganizationNames(
@@ -136,7 +101,6 @@ async function resolveAuditRows(
 
 async function loadRecentAudits(
   client: ServerClient,
-  directory: ServerClient,
   training: TrainingClient,
   limit: number,
 ): Promise<{ rows: AdminAuditRow[]; error: string | null }> {
@@ -146,7 +110,7 @@ async function loadRecentAudits(
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) return { rows: [], error: capture("admin.audit.recent", error) };
-  return { rows: await resolveAuditRows(client, directory, data ?? []), error: null };
+  return { rows: await resolveAuditRows(client, data ?? []), error: null };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -165,14 +129,13 @@ export type AdminDashboardData = {
 
 export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   const client = await createServerClient();
-  const directory = await createDirectoryClient();
   const training = await createTrainingClient();
 
   const [organizations, activeOrganizations, profiles, approved, pending] = await Promise.all([
     client.from("organizations").select("id", { count: "exact", head: true }),
     client.from("organizations").select("id", { count: "exact", head: true }).eq("status", "active"),
-    // User total must count every profile, not only the RLS-visible ones.
-    directory.from("profiles").select("id", { count: "exact", head: true }),
+    // Platform staff can count every profile through `profiles_select_platform_staff`.
+    client.from("profiles").select("id", { count: "exact", head: true }),
     training
       .from("training_set_publications")
       .select("id", { count: "exact", head: true })
@@ -195,7 +158,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     if (result.error && !error) error = capture(scope, result.error);
   }
 
-  const recent = await loadRecentAudits(client, directory, training, 8);
+  const recent = await loadRecentAudits(client, training, 8);
   if (recent.error && !error) error = recent.error;
 
   return {
@@ -231,7 +194,6 @@ export async function listAdminOrganizations(input: {
   page: number;
 }): Promise<AdminOrganizationList> {
   const client = await createServerClient();
-  const directory = await createDirectoryClient();
   const from = (input.page - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
   const pattern = sanitizeLike(input.q);
@@ -247,7 +209,7 @@ export async function listAdminOrganizations(input: {
 
   const organizations = data ?? [];
   const ownerNames = await loadProfileNames(
-    directory,
+    client,
     organizations.map((org) => org.created_by),
   );
 
@@ -286,7 +248,6 @@ export type AdminOrganizationDetail = {
 
 export async function getAdminOrganizationDetail(orgId: string): Promise<AdminOrganizationDetail> {
   const client = await createServerClient();
-  const directory = await createDirectoryClient();
   const { data: org, error } = await client.from("organizations").select("*").eq("id", orgId).maybeSingle();
   if (error) {
     return {
@@ -312,7 +273,7 @@ export async function getAdminOrganizationDetail(orgId: string): Promise<AdminOr
   }
 
   const [owner, classTotal, classActive, memberTotal, memberActive] = await Promise.all([
-    directory.from("profiles").select("display_name").eq("id", org.created_by).maybeSingle(),
+    client.from("profiles").select("display_name").eq("id", org.created_by).maybeSingle(),
     client.from("classes").select("id", { count: "exact", head: true }).eq("org_id", org.id),
     client.from("classes").select("id", { count: "exact", head: true }).eq("org_id", org.id).eq("status", "active"),
     client
@@ -367,14 +328,13 @@ export type AdminUserList = {
 
 export async function listAdminUsers(input: { q: string; page: number }): Promise<AdminUserList> {
   const client = await createServerClient();
-  // Platform staff have no `profiles` SELECT policy for other users, so the
-  // directory read goes through the audited read-only service client.
-  const directory = await createDirectoryClient();
   const from = (input.page - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
   const pattern = sanitizeLike(input.q);
 
-  let query = directory
+  // `profiles_select_platform_staff` (migration 0015) lets platform staff read
+  // the user directory with the normal session client (no email column exists).
+  let query = client
     .from("profiles")
     .select("id, display_name, avatar_url, created_at", { count: "exact" });
   if (pattern) query = query.ilike("display_name", `%${pattern}%`);
@@ -458,7 +418,6 @@ export async function listAdminPublications(input: {
   page: number;
 }): Promise<AdminPublicationList> {
   const client = await createServerClient();
-  const directory = await createDirectoryClient();
   const training = await createTrainingClient();
   const from = (input.page - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
@@ -482,7 +441,7 @@ export async function listAdminPublications(input: {
     training.from("training_sets").select("id, title, org_id, owner_id").in("id", setIds),
     training.from("training_set_versions").select("id, version_no").in("id", versionIds),
     loadProfileNames(
-      directory,
+      client,
       publications.map((row) => row.reviewed_by),
     ),
   ]);
@@ -497,7 +456,7 @@ export async function listAdminPublications(input: {
   const ownerIds = uniqueIds((sets.data ?? []).map((set) => set.owner_id));
   const [orgNames, ownerNames] = await Promise.all([
     loadOrganizationNames(client, orgIds),
-    loadProfileNames(directory, ownerIds),
+    loadProfileNames(client, ownerIds),
   ]);
 
   const problemCounts = await Promise.all(
@@ -562,7 +521,6 @@ export async function listAdminAuditLogs(input: {
   page: number;
 }): Promise<AdminAuditPage> {
   const client = await createServerClient();
-  const directory = await createDirectoryClient();
   const training = await createTrainingClient();
   const from = (input.page - 1) * AUDIT_PAGE_SIZE;
   const to = from + AUDIT_PAGE_SIZE - 1;
@@ -572,7 +530,7 @@ export async function listAdminAuditLogs(input: {
     .range(from, to);
   if (error) return { rows: [], total: 0, error: capture("admin.audit.list", error) };
 
-  return { rows: await resolveAuditRows(client, directory, data ?? []), total: count ?? 0, error: null };
+  return { rows: await resolveAuditRows(client, data ?? []), total: count ?? 0, error: null };
 }
 
 export type AdminAuditExport = {
@@ -584,7 +542,6 @@ export type AdminAuditExport = {
 
 export async function exportAdminAuditLogs(filters: AdminAuditFilters): Promise<AdminAuditExport> {
   const client = await createServerClient();
-  const directory = await createDirectoryClient();
   const training = await createTrainingClient();
 
   const { data, count, error } = await applyAuditFilters(filters, training)
@@ -596,7 +553,7 @@ export async function exportAdminAuditLogs(filters: AdminAuditFilters): Promise<
 
   const total = count ?? 0;
   return {
-    rows: await resolveAuditRows(client, directory, data ?? []),
+    rows: await resolveAuditRows(client, data ?? []),
     total,
     truncated: total > AUDIT_EXPORT_LIMIT,
     error: null,
@@ -641,7 +598,6 @@ const REPORT_MONTHS = 6;
 
 export async function getAdminReportData(): Promise<AdminReportData> {
   const client = await createServerClient();
-  const directory = await createDirectoryClient();
   const training = await createTrainingClient();
   const buckets = lastMonthBuckets(REPORT_MONTHS);
 
@@ -656,8 +612,7 @@ export async function getAdminReportData(): Promise<AdminReportData> {
           .select("id", { count: "exact", head: true })
           .gte("created_at", range.start)
           .lt("created_at", range.end),
-        // All profiles, not only the RLS-visible ones (see createDirectoryClient).
-        directory
+        client
           .from("profiles")
           .select("id", { count: "exact", head: true })
           .gte("created_at", range.start)

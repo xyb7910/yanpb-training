@@ -205,4 +205,104 @@ begin
 end
 $$;
 
+/* ------------------- 任务归档 RPC（0210） --------------------------------- */
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+
+do $$
+declare
+  v_id uuid;
+begin
+  v_id := training.create_assignment(jsonb_build_object(
+    'org_id', '00000000-0000-0000-0000-000000001001',
+    'title', 'A机构待归档任务',
+    'assignment_type', 'daily_training',
+    'targets', jsonb_build_array(
+      jsonb_build_object('target_type', 'student', 'student_id', '00000000-0000-0000-0000-000000000005')
+    ),
+    'items', jsonb_build_array(
+      jsonb_build_object('problem_id', '00000000-0000-0000-0000-000000003002', 'item_type', 'required', 'sort_order', 0)
+    )
+  ));
+
+  perform set_config('test.archive_id', v_id::text, false);
+end
+$$;
+
+-- EXECUTE 授权验证：authenticated 可直接执行 can_manage_assignment / has_org_role
+do $$
+begin
+  if not (app_private.can_manage_assignment(current_setting('test.archive_id')::uuid)) then
+    raise exception 'T-06: can_manage_assignment 未授予 authenticated 或判定错误';
+  end if;
+  if not (app_private.has_org_role('00000000-0000-0000-0000-000000001001', array['coach'])) then
+    raise exception 'T-06: has_org_role 未授予 authenticated 或判定错误';
+  end if;
+end
+$$;
+
+-- 越权归档（B 机构教练）被拒绝
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000008', false);
+
+do $$
+begin
+  begin
+    perform training.archive_assignment(current_setting('test.archive_id')::uuid);
+    raise exception 'T-06: 越权失败：B 机构教练可以归档 A 机构任务';
+  exception
+    when insufficient_privilege then null;
+  end;
+end
+$$;
+
+-- 已发布任务不能直接归档（需先 close）
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+
+do $$
+declare
+  v_published uuid;
+begin
+  select a.id into v_published from training.assignments a where a.title = 'A机构多班训练';
+
+  begin
+    perform training.archive_assignment(v_published);
+    raise exception 'T-06: 已发布任务可被直接归档（应先 close）';
+  exception
+    when invalid_parameter_value then null;
+  end;
+end
+$$;
+
+-- 草稿任务归档成功 + 幂等
+do $$
+begin
+  perform training.archive_assignment(current_setting('test.archive_id')::uuid);
+  perform training.archive_assignment(current_setting('test.archive_id')::uuid);
+end
+$$;
+
+do $$
+begin
+  if not ((select count(*) from training.assignments
+           where id = current_setting('test.archive_id')::uuid
+             and status = 'archived') = 1) then
+    raise exception 'T-06: archive_assignment 未把任务置为 archived';
+  end if;
+end
+$$;
+
+-- 审计留痕（机构 owner/admin 可见；教练无审计读权限，故切换到 owner_a）
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+
+do $$
+begin
+  if not (exists (
+    select 1 from training.audit_logs
+    where action = 'assignment.archived'
+      and object_id = current_setting('test.archive_id')::uuid
+  )) then
+    raise exception 'T-06: archive_assignment 未写审计';
+  end if;
+end
+$$;
+
 reset role;

@@ -46,7 +46,7 @@
 | `class_members` 读 | — | R\*本班 | R\* | R\* | R\* | R\* | R\* | R\* |
 | `class_members` 写 | — | — | — | 经 RPC | 经 RPC | 经 RPC | — | — |
 | `invites` 读（含 hint，无明文） | — | — | — | R\*自建 | R\*机构 | R\*机构 | R | R |
-| `invites` 创建/兑换 | — | 兑换（登录） | 兑换 | 创建/兑换 | 创建/兑换 | 创建/兑换 | 兑换 | 创建/兑换 |
+| `invites` 创建/兑换/撤销 | — | 兑换（登录） | 兑换 | 创建/兑换/撤销 | 创建/兑换/撤销 | 创建/兑换/撤销 | 兑换 | 创建/兑换/撤销 |
 
 ### 2.2 题库与题单
 
@@ -62,7 +62,7 @@
 | `training_sets` 私有/团队/公开 | — | —（学生读不到题单表） | R\* | R\* | R（平台 staff 可读全部） |
 | `training_sets` 公开（approved 上架版本链） | R\* | R\* | R\* | R\* | R\* |
 | `training_sets` 建/改 | — | — | W（`can_manage_training_set`） | W | — |
-| 已发布版本改/删 | — | — | —（触发器拒绝） | — | — |
+| 已发布版本改/删/加题 | — | — | —（0105 触发器拒绝改/删；0111 拒绝向 published 版本 INSERT） | — | — |
 | `training_set_publications` 提交上架 | — | — | W\*（自己可管理题单） | W\* | — |
 | `training_set_publications` 审核 | — | — | — | — | A（RPC `review_publication`） |
 | `training_set_favorites` | — | W\*本人 | W\* | W\* | W\* |
@@ -78,7 +78,7 @@
 | `assignments` 读 | — | R\*接收人 | R\*授权班 | R\*授权班/管理 | R\*机构 | R |
 | `assignments` 建（直接 insert 策略） | — | — | — | W（`has_org_role` + created_by=本人） | W | — |
 | `assignments` 改（列级，不含 status） | — | — | — | W（`can_manage_assignment`） | W | — |
-| 发布/关闭任务 | — | — | — | RPC | RPC | — |
+| 发布/关闭/归档任务 | — | — | — | RPC（`publish_assignment`/`close_assignment`/`archive_assignment`） | RPC | — |
 | `assignment_targets` / `recipients` / `sources` 读 | — | R\*本人接收 | R\* | R\* | R\* | R |
 | `assignment_targets` / `recipients` / `sources` 写 | — | — | — | 仅 RPC | 仅 RPC | — |
 | `assignment_sections` / `items` 读 | — | R\*接收任务 | R\* | R\* | R\* | R |
@@ -102,7 +102,7 @@
 
 ---
 
-## 3. 判定函数目录（`app_private`，全部 `security definer` + `set search_path=''`）
+## 3. 判定函数目录（`app_private`，共 49 个函数，含触发器函数；全部 `security definer` + `set search_path=''`）
 
 | 函数 | 签名 | 语义 | 授予 |
 |---|---|---|---|
@@ -129,6 +129,8 @@
 | `can_write_problem_bank()` | `→ bool` | platform_admin 或任一机构 (owner,admin,coach) | authenticated, service_role |
 | `guard_published_version_immutable()` | trigger | published 版本不可改/删（仅允许 →archived 且内容不变） | 不授予 |
 | `guard_version_child_mutation()` | trigger | published 版本的 sections/items 不可改/删/移动 | 不授予 |
+| `guard_version_child_insert()` | trigger | （0111）sections/items 只能写入 `draft` 版本；items 的 `section_id` 必须与 `version_id` 同版本 | 不授予 |
+| `guard_item_section_version()` | trigger | （0111）items 更新 `section_id`/`version_id` 时仍要求同版本 | 不授予 |
 | `guard_publication_review()` | trigger | 非平台 staff 不能审批上架 | 不授予 |
 | `assignment_org_id(uuid)` | `→ uuid` | 任务所属机构 | authenticated, service_role |
 | `is_assignment_recipient(uuid)` | `→ bool` | 当前用户是该任务接收人 | authenticated, service_role |
@@ -177,7 +179,8 @@
 | | `classes_insert_manager` | insert authenticated | `has_org_role(org_id,{owner,admin,coach}) and created_by=本人` |
 | | `classes_update_manager` | update authenticated | `can_manage_class(id)` |
 | `class_members` | `class_members_select` | select authenticated | `is_class_member / can_review_class / platform staff`（无写策略） |
-| `invites` | `invites_select_managers` | select authenticated | `has_org_role(org_id,{owner,admin}) or created_by=本人 or platform staff`（无写策略） |
+| `invites` | `invites_select_managers` | select authenticated | `has_org_role(org_id,{owner,admin}) or created_by=本人 or platform staff` |
+| | `invites_update_revoke`（0016） | update authenticated | using：`has_org_role(org_id,{owner,admin,coach})` 且 `revoked_at is null`；with check：`revoked_at is not null`（配合列级 GRANT `update (revoked_at)` = 只允许撤销） |
 
 ### 4.2 `training` 题库/题单/市场
 
@@ -204,7 +207,7 @@
 | | `_insert_manager` | insert | 可管理题单 且 `created_by=本人` |
 | | `_update_manager` / `_delete_manager` | update/delete | `can_manage_training_set_version(id)` + 触发器不可变 |
 | `training_set_sections` / `training_set_items` | `_select_member` / `_select_public` | select | 版本可读；anon 见"版本存在"（跨表 EXISTS） |
-| | `_insert/update/delete_manager` | 写 | `can_manage_training_set_version(version_id)` + 触发器 |
+| | `_insert/update/delete_manager` | 写 | `can_manage_training_set_version(version_id)` + 触发器（0105 拦 UPDATE/DELETE；**0111 起 INSERT 仅允许 `draft` 版本**，items 的 `section_id` 必须同版本） |
 | `training_set_publications` | `_select_public` | select anon,authenticated | `status='approved'` |
 | | `_select_manager` | select authenticated | `can_manage_training_set(training_set_id) or platform staff` |
 | | `_insert_manager` | insert | `can_manage_training_set(...) and status in ('draft','pending_review')` |
@@ -245,7 +248,7 @@
 | `training_sets` | `title, description, visibility, status` | `org_id, owner_id, latest_version_id` |
 | `training_set_versions` | `title_snapshot, description_snapshot, note, parent_version_id` | `status, version_no, published_at, checksum, training_set_id, created_by` |
 | `training_set_publications` | `title, summary, category, status, submitted_at, review_note` | `training_set_id, version_id, slug, license, reviewed_by, reviewed_at` |
-| `assignments` | `title, description, assignment_type, source_training_set_id, source_version_id, start_at, due_at, allow_late, late_until_at` | `org_id, created_by, status, published_at`（见 §7 缺陷） |
+| `assignments` | `title, description, assignment_type, source_training_set_id, source_version_id, start_at, due_at, allow_late, late_until_at` | `org_id, created_by, status, published_at`（状态变更只经 RPC：`publish_assignment` / `close_assignment` / `archive_assignment`） |
 | `notifications` | `read_at` | 其他 |
 | `contest_configs` | `duration_seconds, scoring_mode, penalty_seconds, scoreboard_visibility, freeze_seconds, rules_md` | `assignment_id, score_confirmed_at` |
 | `student_submissions` / `coach_reviews` / `student_task_progress` / `contest_score_events` / `audit_logs` / `assignment_recipients` / `assignment_recipient_sources` / `assignment_targets` | **无 UPDATE 授权**（客户端只读） | — |
@@ -258,6 +261,7 @@
 |---|---|---|
 | `training_set_versions`（published） | `can_manage` 读，写策略仍存在但被触发器覆盖 | `training_set_versions_immutable`：published 后仅允许 `→archived` 且其他字段完全一致；DELETE 拒绝（42501） |
 | `training_set_sections` / `training_set_items`（父版本 published） | 写策略按版本可管理 | `training_set_sections_immutable` / `training_set_items_immutable`：拒绝改/删/移动 |
+| `training_set_sections` / `training_set_items`（INSERT） | 写策略按版本可管理 | （0111）`training_set_sections_insert_draft` / `training_set_items_insert_draft`：只允许向 `draft` 版本 INSERT（published/archived 拒绝 42501）；`training_set_items_section_version_guard`：items 的 `section_id` 必须同版本 |
 | `coach_reviews` | 无 UPDATE/DELETE 策略 | `coach_reviews_append_only` → `reject_mutation()` 42501 |
 | `contest_score_events` | 无 UPDATE/DELETE 策略 | `contest_score_events_append_only` |
 | `audit_logs` | 无 INSERT/UPDATE/DELETE 策略（写只经 `write_audit` definer 函数） | `audit_logs_append_only` |
@@ -279,22 +283,35 @@
 | EoP | 学生自升 admin/owner | 角色写入只经 RPC + 层级校验 + 平台角色无客户端写策略 | `0001` / `0400_hardening` 用例 |
 | EoP | `search_path` 注入提权 | 所有 definer 函数 `set search_path=''` | verify-db 结构断言 PASS |
 | EoP | anon 访问 `app_private` | `revoke all on schema app_private from public, anon` | verify-db 结构断言 PASS |
-| 误用 | 服务端 service_role 越权 | 使用点白名单（2 处）+ 注释说明 + 服务端显式鉴权 | 代码评审 |
+| 误用 | 服务端 service_role 越权 | 使用点仅剩 1 处（`app/(admin)/admin/audit-logs/export/route.ts` 写导出审计，`requirePlatformStaff()` 先行 + 注释说明，属**受控保留**，见 §7.1）；`features/admin` 已全部走 0015 RPC | 代码评审 |
 
 ---
 
-## 7. 已知问题（本快照，按代码与迁移冲突记录，未修改代码）
+## 7. 已知问题与受控保留（本快照）
 
-| # | 问题 | 证据 | 影响 | 建议 |
-|---|---|---|---|---|
-| S-01 | 邀请码撤销不可用 | `features/invites/actions.ts` 直接 `update({revoked_at})`；迁移只有 `invites_select_managers` 策略、GRANT 仅 SELECT | 撤销操作被数据库拒绝（42501） | 新增 `public.revoke_invite(p_invite_id)` RPC 或补 update 策略+列级 GRANT |
-| S-02 | 任务归档不可用 | `features/assignments/actions.ts` 直接 `update({status:'archived'})`；0205 未授予 `status` 列 UPDATE | 归档操作被拒绝 | 新增 `training.archive_assignment(uuid)` RPC |
-| S-03 | 平台角色两条写入路径 | `0015` 提供 `grant_platform_role`/`revoke_platform_role` RPC；`features/admin/actions.ts` 仍用 service_role 直写 `platform_roles` + `audit_logs` | 逻辑重复、审计动作名不一致（`platform.role.support_granted` vs `platform_role.granted`） | 统一改走 RPC |
-| S-04 | `profiles` 平台可见面比设计宽 | `profiles_select_platform_staff` 允许平台 staff 读全表 | 平台 staff 可读所有用户展示名/头像/bio（无邮箱列） | 可接受（审计/排障需要），已在 0015 注释说明 |
-| S-05 | 限流未接入 | `consume_rate_limit` 仅授予 service_role，应用未调用 | 登录/兑换/登记暂无限流 | Phase 5 后续在 Server Action 中接入 |
-| S-06 | Storage 策略未在 PGlite 验证 | `do $$ if storage exists ... $$` 在 PGlite 跳过 | 上传越权仅靠代码评审，未跑真实断言 | 在真实 Supabase dev 项目补 T-09 验证 |
-| S-07 | `contest_configs` 创建非原子 | `features/contests/actions.ts`：`create_assignment` 后单独 insert config，失败则重定向 `?config=failed` | 极端情况下产生无配置的 contest 草稿 | 迁移内合并进 `create_assignment` 或补 RPC |
-| S-08 | `verify-db.mjs` 视图断言只覆盖 2 个视图 | `EXPECTED_VIEWS` 未含 0400 的两个分析视图 | 分析视图漏检 | 建议补充断言 |
+> 状态说明：**S-01 / S-02 / S-03 已修复**（迁移 0016 / 0210 + admin 代码切到 0015 RPC）；S-04~S-08 为已知限制/待改进项；§7.1 记录唯一的 `service_role` 受控保留点（不是缺陷）。
+
+| # | 问题 | 证据 | 影响 / 状态 |
+|---|---|---|---|
+| S-01 | 邀请码撤销不可用 | **✅ 已修复（0016）**：列级 `grant update (revoked_at)` + RLS 策略 `invites_update_revoke`；应用端 `features/invites/actions.ts` 直接 UPDATE 现可成功 | 已闭环 |
+| S-02 | 任务归档不可用 | **✅ 已修复（0210 + 应用端）**：新增 `training.archive_assignment(uuid)`（SECURITY DEFINER，仅 draft/closed 可归档，写审计）；`features/assignments/actions.ts` 的 `archiveAssignmentAction` 已调用该 RPC，任务详情页提供「归档」按钮（published 需先结束） | 已闭环 |
+| S-03 | 平台角色两条写入路径 | **✅ 已修复（0015 RPC）**：`features/admin/actions.ts` 已改调 `grant_platform_role` / `revoke_platform_role`，无 service_role 直写 | 已闭环 |
+| S-04 | `profiles` 平台可见面比设计宽 | `profiles_select_platform_staff` 允许平台 staff 读全表 | 可接受（审计/排障需要），0015 已注释说明 |
+| S-05 | 限流未接入 | `consume_rate_limit` 仅授予 service_role，应用未调用 | 登录/兑换/登记暂无限流；Phase 5 后续接入 |
+| S-06 | Storage 策略未在 PGlite 验证 | `do $$ if storage exists ... $$` 在 PGlite 跳过 | 上传越权仅靠代码评审；真实 Supabase 补 T-09 |
+| S-07 | `contest_configs` 创建非原子 | `features/contests/actions.ts`：`create_assignment` 后单独 insert config，失败则重定向 `?config=failed` | 极端情况下产生无配置的 contest 草稿 |
+| S-08 | `verify-db.mjs` 视图断言只覆盖 2 个视图 | `EXPECTED_VIEWS` 未含 0400 的两个分析视图 | 分析视图漏检；建议补充断言 |
+
+### 7.1 受控保留：唯一的 `service_role` 使用点（非缺陷）
+
+`app/(admin)/admin/audit-logs/export/route.ts` 在导出审计 CSV 时用 service_role 客户端向 `training.audit_logs` 追加一行 `platform.audit.exported`。保留理由：
+
+1. `training.audit_logs` 是只追加表，**无客户端 INSERT 策略**（写只经 `app_private.write_audit`），会话客户端无法写审计；
+2. 该 Route Handler 在读取/写入前先执行 `requirePlatformStaff()`（无平台角色直接 404）；
+3. 只写非敏感字段（筛选摘要 + 行数），失败不阻断下载（仅记录日志）；
+4. 代码注释已说明原因（见文件头注释）。
+
+其余 `features/**` 写操作已全部走 RLS/RPC；`lib/supabase/admin.ts` 不再被平台角色/审计以外的业务代码引用。
 
 ---
 
@@ -310,8 +327,9 @@
 | `0200_assignment_flow_rls.test.sql` | T-04 学生伪造验证、T-05 教练越权审核、T-10 多班去重、T-13 通知已读 | 同上 |
 | `0300_contest_rls.test.sql` | T-16 榜单可见性/冻结/成绩确认 | 同上 |
 | `0400_hardening.test.sql` | T-14 审计只追加、T-15 平台管理员审计/平台角色 RPC、上架审批越权 | 同上 |
+| `0500_invite_flow.test.sql` | T-12 邀请码攻击（伪造码/明文不落库/次数上限/正常兑换）、撤销授权、兑换不提权 | 同上 |
 
-执行器：`node scripts/verify-db.mjs`（`npm run test:db`）——PGlite 重放 46 个迁移 → 结构断言 → 逐个测试文件执行 `do $$ ... raise exception ... $$` 断言并统计 PASS/FAIL。
+执行器：`node scripts/verify-db.mjs`（`npm run test:db`）——PGlite 重放 **49 个迁移** → 结构断言 → 逐个测试文件执行 `do $$ ... raise exception ... $$` 断言并统计 PASS/FAIL。
 
 ### 8.2 最近一次实际执行结果（2026-12-12，本快照）
 
@@ -319,10 +337,10 @@
 
 | 项 | 结果 |
 |---|---|
-| 迁移重放 | 46 个文件全部 OK |
+| 迁移重放 | **49 个文件**全部 OK |
 | 迁移静态检查 | PASS（无 DROP TABLE / DROP DATABASE / DROP SCHEMA public CASCADE / 修改 auth 表结构） |
-| 结构断言 | 11 项 PASS / 0 FAIL（RLS 开启、4 个只追加/不可变触发器、26 个 RPC、2 个视图存在、definer 函数 search_path、anon 无 `app_private` usage、RPC 可调用） |
-| RLS 安全断言 | 7 个测试文件、49 条断言，**全部通过**：`0001` 7/7、`0100` 11/11、`0200` 9/9、`0300` 3/3、`0400` 13/13、`0500` 6/6（`0000_fixture.sql` 为准备脚本，0 条断言） |
+| 结构断言 | **14 项 PASS / 0 FAIL**（RLS 开启、**7 个只追加/不可变/INSERT 守卫触发器**、**27 个 RPC**、2 个视图存在、definer 函数 search_path、anon 无 `app_private` usage、RPC 可调用） |
+| RLS 安全断言 | 7 个测试文件、**57 条断言全部通过**：`0001` 7/7、`0100` 12/12、`0200` 13/13、`0300` 3/3、`0400` 13/13、`0500` 9/9（`0000_fixture.sql` 为准备脚本，0 条断言） |
 | 失败项 | 0 |
 
 > 说明：该执行环境为 PGlite（PostgreSQL WASM）。Storage 策略块在无 `storage` schema 时跳过，因此 **Storage 越权（T-09）未在本轮验证**，需在真实 Supabase 项目按 §8.3 补测。完整执行记录与未覆盖项见 `docs/TEST_REPORT.md`。
@@ -334,7 +352,7 @@
 - [ ] `has_schema_privilege('anon','app_private','usage') = false`；
 - [ ] Exposed Schemas 含 `public`、`training`（Dashboard → API Settings）；
 - [ ] 学生网络面板确认 `student_submissions` 无写入端点（只有 `register_submission` RPC）；
-- [ ] `grep -r "service_role" apps packages` 仅命中 `lib/supabase/admin.ts` 与使用点注释；
+- [ ] `grep -r "createAdminClient\|service_role" apps packages` 仅命中 `lib/supabase/admin.ts`、`app/(admin)/admin/audit-logs/export/route.ts`（受控保留，见 §7.1）与注释；
 - [ ] 真实多角色走查：机构 A 教练访问机构 B 的 `/org/...` → 404；学生访问 `/coach/*` → 无权限页；
 - [ ] Storage：学生无法写 B 机构路径、无法读他人凭证（真实项目 T-09）；
 - [ ] 邀请码：过期/超次数/伪造码全部失败且错误信息不泄露存在性。
@@ -346,7 +364,7 @@
 - [ ] 所有 SECURITY DEFINER 函数固定 `search_path=''`（verify-db 已 PASS）
 - [ ] `app_private` 对 anon 完全封禁（verify-db 已 PASS）
 - [ ] 每张业务表 RLS 开启（verify-db 已 PASS）
-- [ ] 不可变/只追加触发器存在（verify-db 已 PASS：4 个）
+- [ ] 不可变/只追加/INSERT 守卫触发器存在（verify-db 已 PASS：7 个）
 - [ ] 角色字段无客户端 UPDATE 策略（`platform_roles`/`organization_members`/`class_members` 均无写策略）
 - [ ] 平台角色只能经 bootstrap SQL 或 RPC 写入
 - [ ] `auth.users` / `auth.identities` 结构未被迁移修改（verify-db 静态检查 PASS）

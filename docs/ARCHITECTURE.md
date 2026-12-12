@@ -60,7 +60,7 @@ flowchart LR
 | # | 原则 | 代码中的落地 |
 |---|---|---|
 | P1 | 数据库是权限唯一真相 | 所有业务表 `enable row level security`；写操作优先走 SECURITY DEFINER RPC；前端 `@yanpb/auth-helpers` 只做展示级判断 |
-| P2 | 高权限只在服务端 | `SUPABASE_SERVICE_ROLE_KEY` 仅 `lib/supabase/admin.ts` 读取；使用点：`features/admin/actions.ts`（平台角色 + 审计，注释说明原因）、`app/(admin)/admin/audit-logs/export/route.ts` |
+| P2 | 高权限只在服务端 | `SUPABASE_SERVICE_ROLE_KEY` 仅 `lib/supabase/admin.ts` 读取；**唯一使用点**：`app/(admin)/admin/audit-logs/export/route.ts`（导出后写审计，`requirePlatformStaff()` 先行 + 注释说明，属受控保留）；平台角色/机构状态等已全部走 RPC |
 | P3 | 快照与版本不可变 | `training_set_versions.status='published'` 后触发器拒绝改/删；任务用 `assignment_items` 快照 |
 | P4 | 追加优先 | `coach_reviews`、`contest_score_events`、`audit_logs` 无 UPDATE/DELETE 策略 + `reject_mutation()` 触发器 |
 | P5 | 复杂写事务化 | `create_organization`、`create_invite`、`redeem_invite`、`create_assignment`、`publish_assignment`、`register_submission`、`review_submission`、`confirm_contest_score` 等 PL/pgSQL 单事务 |
@@ -132,7 +132,7 @@ C:\Users\Hetao\Desktop\题单\
 │     │  ├─ action-result.ts    # ActionState 统一返回类型
 │     │  └─ format.ts           # Asia/Shanghai 日期格式化
 │     ├─ middleware.ts          # 会话刷新 + /org /coach /student /admin 守卫
-│     ├─ next.config.ts         # transpilePackages: @yanpb/*
+│     ├─ next.config.ts         # Turbopack root + resolveAlias(@yanpb/* 相对路径)、typescript.ignoreBuildErrors（类型检查走独立质量门）
 │     └─ .env.example
 ├─ packages/
 │  ├─ database-types/           # Database 类型 + 行类型（手写契约，可被 supabase gen types 替换）
@@ -142,7 +142,7 @@ C:\Users\Hetao\Desktop\题单\
 │  └─ ui/                       # Button/Input/Card/Table/Dialog/Select/Tabs/EmptyState/PageHeader/StatCard/…
 ├─ supabase/
 │  ├─ config.toml               # 本地 CLI 配置（schemas = ["public","training"]）
-│  ├─ migrations/               # 46 个版本化 SQL（0001–0015 / 0100–0110 / 0200–0209 / 0300–0303 / 0400–0405）
+│  ├─ migrations/               # 49 个版本化 SQL（0001–0016 / 0100–0111 / 0200–0210 / 0300–0303 / 0400–0405）
 │  ├─ seed.sql                  # 仅本地参考数据（OJ 平台 + 标签），不含用户/机构
 │  └─ tests/                    # 0000_fixture.sql + 5 个 RLS 断言文件
 ├─ scripts/verify-db.mjs        # PGlite 重放迁移 + 结构断言 + RLS 断言（npm run test:db）
@@ -214,7 +214,7 @@ Supabase PostgREST / RPC / Storage   最终裁决：RLS + SECURITY DEFINER
 |---|---|---|---|
 | `public` | 身份/租户底座：profiles、platform_roles、organizations、organization_members、classes、class_members、invites | ✅（`config.toml [api].schemas = ["public","training"]`；迁移 0011 同时设置 `authenticator` 的 `pgrst.db_schemas`） | 7 表 |
 | `training` | 训练业务：题库 → 题单 → 任务 → 提交/审核 → 比赛 → 通知/审计/统计 | ✅ 需在 Supabase Dashboard 加入 Exposed Schemas（否则前端 404） | 24 表 + 4 视图 |
-| `app_private` | 权限判定函数、内部触发器函数、限流/审计保留/额度占位；**不暴露** | ❌ `revoke all on schema app_private from public, anon` | 3 表 + 30 个函数 |
+| `app_private` | 权限判定函数、内部触发器函数、限流/审计保留/额度占位；**不暴露** | ❌ `revoke all on schema app_private from public, anon` | 3 表 + 49 个函数（含触发器函数） |
 
 暴露与授权的硬规则（迁移中显式执行，缺一不可）：
 
@@ -370,7 +370,7 @@ flowchart LR
 | ADR-002 | `profiles` 唯一用户扩展表，角色分三域 | 0003/0004/0005 | ✅ |
 | ADR-003 | `public`+`training`+`app_private` 三 schema | 0001/0007/0011 | ✅ |
 | ADR-004 | npm workspaces（非 pnpm/turbo） | 根 `package.json` `workspaces` | ✅ |
-| ADR-005 | 复杂写操作用 PL/pgSQL 事务 RPC | 26 个 RPC（见 API_REFERENCE） | ✅ |
+| ADR-005 | 复杂写操作用 PL/pgSQL 事务 RPC | 27 个 RPC（见 API_REFERENCE） | ✅ |
 | ADR-006 | 题单版本发布后不可变 | `guard_published_version_immutable` + 子项触发器 | ✅ |
 | ADR-007 | 接收人按学生去重 + 多来源表 | `unique(assignment_id, student_id)` + `assignment_recipient_sources` | ✅ |
 | ADR-008 | 学生申报 ≠ 已验证 | `self_reported_result` / `status` 分离；提交表客户端只读 | ✅ |
@@ -392,7 +392,7 @@ flowchart LR
 | Auth 回跳 | `config.toml` 配 `/auth/callback` | 应用无该路由，实际重置回跳 `/reset-password` | 部署时需在 Supabase Auth 配置正确 Redirect URL |
 | `invites.revoked_at` | 允许撤销 | 迁移未授予 UPDATE（策略/GRANT 均无），应用端直接 UPDATE 会失败 | 已知缺陷，见 `docs/RLS_SECURITY.md` §7 |
 | 任务归档 | 状态由 RPC 管理 | 应用端直接 UPDATE `assignments.status='archived'`，但未授予该列权限 | 已知缺陷，建议补 `archive_assignment` RPC |
-| 平台角色 | 仅受控 SQL | 0015 已有 RPC；admin actions 仍走 service_role 直写 | 建议统一切到 RPC |
+| 平台角色 | 仅受控 SQL | **已修复**：0015 提供 `grant_platform_role`/`revoke_platform_role` RPC，`features/admin/actions.ts` 已切换（无 service_role 直写）；仅导出审计保留 service_role（受控保留） | 以迁移/代码为准 |
 
 ---
 

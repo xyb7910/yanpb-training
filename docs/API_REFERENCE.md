@@ -45,6 +45,7 @@ const { data, error } = await training.rpc("publish_assignment", {
 
 ### 0.3 授权基线
 
+- 本快照共 **27 个对外 RPC**：`public` 15 个 + `training` 12 个（含 0210 新增 `archive_assignment`）。
 - 所有 `public` / `training` schema 函数：`revoke all ... from public, anon`；`grant execute ... to authenticated, service_role`（0405 再对整 schema 收口）。
 - 唯一的匿名可调用 RPC：`training.list_marketplace(...)`（`grant execute ... to anon, authenticated, service_role`）。
 - `app_private` 函数：仅判定函数授予 `authenticated`；内部辅助函数不授予客户端。
@@ -209,7 +210,7 @@ const { data: plaintextCode } = await supabase.rpc("create_invite", {
 | 职责 | insert `platform_roles` → 写审计 `platform_role.granted`（幂等：已存在则直接返回、不重复写审计） |
 | 内部校验 | 角色 ∈ {platform_admin,support}；目标用户必须已注册（`profiles` 存在） |
 | 可能错误 | `42501` 非管理员；`22023` 角色非法/目标不存在 |
-| 前端调用 | **尚未接入**（`features/admin/actions.ts` 仍用 service_role 直写，见 RLS_SECURITY §7 S-03） |
+| 前端调用 | ✅ 已接入：`features/admin/actions.ts` `setSupportRoleAction` 调用（平台角色写入已统一走 RPC，无 service_role 直写） |
 
 ### 1.14 `public.revoke_platform_role`
 
@@ -220,7 +221,7 @@ const { data: plaintextCode } = await supabase.rpc("create_invite", {
 | 职责 | delete `platform_roles` → 若撤销 `platform_admin` 后为 0 则抛异常回滚 → 写审计 `platform_role.revoked`（幂等） |
 | 内部校验 | 角色合法；**禁止撤销最后一个 platform_admin** |
 | 可能错误 | `42501` 非管理员 / 最后一个管理员；`22023` 角色非法 |
-| 前端调用 | 尚未接入（同上） |
+| 前端调用 | ✅ 已接入：同 `setSupportRoleAction`（撤销分支） |
 
 ### 1.15 `public.review_publication`
 
@@ -235,7 +236,7 @@ const { data: plaintextCode } = await supabase.rpc("create_invite", {
 
 ---
 
-## 2. `training` RPC（11 个）
+## 2. `training` RPC（12 个）
 
 ### 2.1 `training.publish_training_set_version`
 
@@ -394,11 +395,28 @@ const { data: reviewId } = await training.rpc("review_submission", {
 | 可能错误 | `42501`；`22023` 非比赛/已确认 |
 | 前端调用 | `features/contests/actions.ts` `freezeContestAction` |
 
+### 2.12 `training.archive_assignment`（0210 新增）
+
+| 项 | 内容 |
+|---|---|
+| 签名 | `archive_assignment(p_assignment_id uuid) returns void` |
+| 所需角色 | `app_private.can_manage_assignment(p_assignment_id)`（任务机构 owner/admin/coach 或 platform_admin） |
+| 职责 | 锁任务行 → 置 `status='archived'` → 写审计 `assignment.archived`（before/after status） |
+| 内部校验 | 任务存在；已 `archived` 直接返回（幂等）；`published` 抛 `22023`（须先 `close_assignment`）；仅 `draft`/`closed` 可归档 |
+| 可能错误 | `42501` 无权限；`22023` 任务不存在 / 已发布需先关闭 / 状态不允许 |
+| 前端调用 | ✅ 已接入：`features/assignments/actions.ts` `archiveAssignmentAction`；`features/assignments/components/assignment-status-actions.tsx` 提供「归档」按钮（仅 draft/closed 可点，published 提示先结束） |
+
+```ts
+const { error } = await training.rpc("archive_assignment", {
+  p_assignment_id: assignmentId,
+});
+```
+
 ---
 
 ## 3. 允许客户端直接 CRUD 的表与列
 
-> 以下授权来自迁移中的显式 `grant`（0011 / 0104 / 0105 / 0106 / 0205 / 0206 / 0209 / 0301）。**RLS 仍逐行裁决**；应用层应尽量优先走 RPC。
+> 以下授权来自迁移中的显式 `grant`（0011 / 0016 / 0104 / 0105 / 0106 / 0205 / 0206 / 0209 / 0301）。**RLS 仍逐行裁决**；应用层应尽量优先走 RPC。
 
 ### 3.1 可 `INSERT`
 
@@ -412,7 +430,7 @@ const { data: reviewId } = await training.rpc("review_submission", {
 | `training.problem_tags` | insert/delete | `can_write_problem_bank()` |
 | `training.training_sets` | insert | 机构 (owner/admin/coach) 且 `owner_id=本人` |
 | `training.training_set_versions` | insert/delete | `can_manage_training_set(...)` 且 `created_by=本人` |
-| `training.training_set_sections` / `training_set_items` | insert/update/delete | `can_manage_training_set_version(version_id)`（父版本 published 后触发器拒绝） |
+| `training.training_set_sections` / `training_set_items` | insert/update/delete | `can_manage_training_set_version(version_id)`（父版本 published 后触发器拒绝；0111 起 **INSERT 也只允许 draft 版本**，items 的 `section_id` 必须同版本） |
 | `training.training_set_publications` | insert | 可管理题单 且初始 status ∈ {draft,pending_review} |
 | `training.training_set_favorites` | insert/delete | 本人 且可读该题单 |
 | `training.assignments` | insert | 机构 (owner/admin/coach) 且 `created_by=本人` |
@@ -433,11 +451,11 @@ const { data: reviewId } = await training.rpc("review_submission", {
 | `training.assignments` | `title, description, assignment_type, source_training_set_id, source_version_id, start_at, due_at, allow_late, late_until_at` |
 | `training.contest_configs` | `duration_seconds, scoring_mode, penalty_seconds, scoreboard_visibility, freeze_seconds, rules_md` |
 | `training.notifications` | `read_at` |
-| `public.invites` | **无 UPDATE 授权**（迁移仅 SELECT；撤销需新 RPC，见 RLS_SECURITY §7 S-01） |
+| `public.invites` | `revoked_at`（**0016**：列级授权；RLS 策略 `invites_update_revoke` 仅允许机构 owner/admin/coach 且仅"未撤销 → 非空 `revoked_at`"这一种变更） |
 
 ### 3.3 只读（客户端仅有 SELECT，写入只经 RPC/触发器）
 
-`public.platform_roles`、`public.organization_members`、`public.class_members`、`public.invites`、
+`public.platform_roles`、`public.organization_members`、`public.class_members`、
 `training.audit_logs`、`training.assignment_targets`、`training.assignment_recipients`、`training.assignment_recipient_sources`、
 `training.student_task_progress`、`training.student_submissions`、`training.coach_reviews`、`training.contest_score_events`、
 `training.training_set_copies`。

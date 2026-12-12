@@ -1,7 +1,7 @@
 # DATABASE_SCHEMA — 数据库结构（以迁移 SQL 为唯一真相）
 
 > 文档版本 2026-12-12 · 对应仓库快照。
-> 事实来源：`supabase/migrations/*.sql`（46 个文件，全部在本快照内通过 PGlite 重放，见 `docs/TEST_REPORT.md`）。
+> 事实来源：`supabase/migrations/*.sql`（**49 个文件**，全部在本快照内通过 PGlite 重放，见 `docs/TEST_REPORT.md`）。
 > 命名基线遵循 Phase 0 `docs/database/existing-schema.md`；**凡与设计文档不一致处以本文件（即迁移）为准**，差异见 §7。
 
 ---
@@ -139,7 +139,7 @@
 | `created_at` | timestamptz | not null default now() |
 
 索引：`invites_org_created_idx(org_id, created_at desc)`、`invites_expires_idx(expires_at)`、`invites_class_idx(class_id) where class_id is not null`。
-写入：`create_invite` RPC（只存哈希，明文仅返回一次）；`redeem_invite` RPC（`for update` 锁行、原子自增）。
+写入：`create_invite` RPC（只存哈希，明文仅返回一次）；`redeem_invite` RPC（`for update` 锁行、原子自增）；**撤销（0016）**：客户端直接 `UPDATE revoked_at`，授权为列级 `grant update (revoked_at) ... to authenticated` + RLS 策略 `invites_update_revoke`（机构 owner/admin/coach，且仅未撤销→非空 `revoked_at`）。
 
 ---
 
@@ -238,7 +238,7 @@
 
 #### `training.training_set_sections`
 
-`version_id → versions(id) cascade`、`title` 1–60、`sort_order` not null default 0、`created_at`。唯一 `(version_id, sort_order)`。触发器 `training_set_sections_immutable`（父版本 published 后禁改/删）。
+`version_id → versions(id) cascade`、`title` 1–60、`sort_order` not null default 0、`created_at`。唯一 `(version_id, sort_order)`。触发器：`training_set_sections_immutable`（父版本 published 后禁改/删）、`training_set_sections_insert_draft`（0111：只允许向 `draft` 版本 INSERT，否则 42501）。
 
 #### `training.training_set_items`
 
@@ -252,7 +252,7 @@
 | `sort_order` | int | not null default 0 |
 | `note` | text | null，≤500 |
 
-唯一：`unique(version_id, problem_id)`。索引：`training_set_items_version_order_idx(version_id, section_id, sort_order)`、`training_set_items_problem_idx(problem_id)`。触发器 `training_set_items_immutable`。
+唯一：`unique(version_id, problem_id)`。索引：`training_set_items_version_order_idx(version_id, section_id, sort_order)`、`training_set_items_problem_idx(problem_id)`。触发器：`training_set_items_immutable`（父版本 published 后禁改/删）；`training_set_items_insert_draft`（0111：只允许向 `draft` 版本 INSERT）；`training_set_items_section_version_guard`（0111：`section_id` 必须与 `version_id` 同版本）。
 
 ### 3.3 公开市场
 
@@ -462,7 +462,7 @@ CHECK：`(source_type='class') = (class_id is not null)`。
 | `rate_limit_buckets` | 表 | `bucket_key text`、`window_start timestamptz`、`hit_count int ≥0`；PK `(bucket_key, window_start)`；RLS 开启 + `revoke all from public, anon, authenticated` |
 | `audit_retention_runs` | 表 | `id`、`run_by uuid`、`retain_before`、`eligible_rows bigint ≥0`、`note ≤500`、`created_at`；RLS + revoke |
 | `org_quotas` | 表 | `org_id PK → organizations cascade`、`member_limit 200`、`class_limit 50`、`monthly_assignment_limit 200`、`storage_bytes_limit 5 GiB`、`updated_at`；RLS + revoke |
-| 函数（30 个 + 触发器函数） | function | 见 §6 目录与 `docs/API_REFERENCE.md` |
+| 函数（**49 个**，含触发器函数） | function | 见 §6 目录与 `docs/API_REFERENCE.md` |
 
 `app_private` 授权基线：
 
@@ -578,10 +578,11 @@ TypeScript 侧对应联合类型见 `packages/database-types/src/database.types.
 
 | 项 | Phase 0 设计 | 实际迁移 | 说明 |
 |---|---|---|---|
-| 迁移数量 | `0001–0014` / `0100–0110` / `0200–0209` / `0300–0303` / `0400–0405` | 另含 `0015_platform_roles_rpc.sql` | forward-only 追加 |
+| 迁移数量 | `0001–0014` / `0100–0110` / `0200–0209` / `0300–0303` / `0400–0405` | **实际 49 个**，forward-only 追加：`0015_platform_roles_rpc`、`0016_invite_revoke`、`0111_section_item_insert_guard`、`0210_archive_assignment` | 以迁移文件为准 |
 | `app_private` | 0 表 | 3 张内部表 | 不对外暴露 |
 | `invites.role` | `check in 机构角色或班级角色（按 scope 校验）` | 无 CHECK，仅 `text not null`，合法性由 `create_invite` RPC 校验 | RPC 为真相；表约束更宽 |
-| `invites` 撤销 | `revoked_at` 可写（策略未明说） | 只有 SELECT 策略与 GRANT，无 UPDATE | 应用端直接 UPDATE 会失败（已知缺陷） |
+| `invites` 撤销 | `revoked_at` 可写（策略未明说） | **0016 已修复**：列级 `grant update (revoked_at)` + 策略 `invites_update_revoke`（owner/admin/coach 且仅未撤销→非空 `revoked_at`）；无新 RPC | 已闭环 |
+| 已发布版本子项 INSERT | 设计"发布后不可变"（未明确 INSERT） | 0105 只拦 UPDATE/DELETE；**0111 补 INSERT 守卫**：sections/items 只能写入 `draft` 版本，items 的 `section_id` 必须同版本 | 已闭环（T-11 缺口） |
 | `problems` 匿名可读列 | 设计"仅公开检索字段" | 实际 `grant select (11 列) on training.problems to anon`（排除 `created_by`、`updated_at`） | 一致但列清单以 0104 为准 |
 | `assignment_targets` 唯一约束 | `unique(assignment_id, class_id, student_id)`（NULL 归一化） | 唯一**索引** `(assignment_id, target_type, coalesce(class_id,0), coalesce(student_id,0))`，多出 `target_type` 维度 | 以迁移为准 |
 | `training_set_versions.version_no` | 从 1 递增 | `default 0` + 触发器 `assign_version_no` 自动取 `max+1` | 以迁移为准 |
