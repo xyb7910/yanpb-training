@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
@@ -63,6 +64,7 @@ export default async function CoachDashboardPage() {
   const workspace = await getCoachWorkspace();
   if (!workspace) {
     const memberships = await getMyMemberships();
+    if (memberships.some((m) => m.role === "assistant")) redirect("/coach/submissions");
     return <CoachAccessDenied memberships={memberships} />;
   }
 
@@ -154,7 +156,7 @@ export default async function CoachDashboardPage() {
 
       {submissionsResult.count ? (
         <Link
-          href="/coach/submissions"
+          href={`/coach/submissions?org=${workspace.org.id}&status=pending_review`}
           className="flex items-center justify-between gap-4 rounded-lg border border-primary/30 bg-primary/10 p-5 font-medium text-primary hover:underline"
         >
           <span>{submissionsResult.count} 条提交等待审核</span>

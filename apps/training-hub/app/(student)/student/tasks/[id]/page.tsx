@@ -1,3 +1,4 @@
+import { itemState } from "@/features/student/item-state";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FileCheck2 } from "lucide-react";
@@ -17,7 +18,11 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { requireUser } from "@/lib/auth/session";
 import { getTaskDetail } from "@/features/student/queries";
-import { AssignmentStatusBadge, AssignmentTypeBadge, RecipientStatusBadge } from "@/features/student/components/status-badges";
+import {
+  AssignmentStatusBadge,
+  AssignmentTypeBadge,
+  RecipientStatusBadge,
+} from "@/features/student/components/status-badges";
 import { TaskItemCard } from "@/features/student/components/task-item-card";
 import { getSubmissionAvailability } from "@/features/student/utils";
 
@@ -35,7 +40,11 @@ export default async function StudentTaskDetailPage({ params }: PageProps) {
       <div className="space-y-5">
         <PageHeader
           title="任务详情"
-          breadcrumb={[{ label: "学生端", href: "/student/home" }, { label: "我的任务", href: "/student/tasks" }, { label: "任务详情" }]}
+          breadcrumb={[
+            { label: "学生端", href: "/student/home" },
+            { label: "我的任务", href: "/student/tasks" },
+            { label: "任务详情" },
+          ]}
         />
         <Alert variant="error" title="任务加载失败">
           {data.error}
@@ -58,16 +67,26 @@ export default async function StudentTaskDetailPage({ params }: PageProps) {
   const progress = data.progress;
   const percent = Math.round((progress?.completion_ratio ?? 0) * 100);
 
-  const itemIndexById = new Map(data.items.map((item, index) => [item.id, index + 1]));
   const uncategorized = data.items.filter((item) => !item.section_id);
   const groups = [
-    ...(uncategorized.length > 0 ? [{ id: "ungrouped", title: "题目列表", items: uncategorized }] : []),
+    ...(uncategorized.length > 0
+      ? [{ id: "ungrouped", title: "题目列表", items: uncategorized }]
+      : []),
     ...data.sections.flatMap((section) => {
       const sectionItems = data.items.filter((item) => item.section_id === section.id);
-      return sectionItems.length > 0 ? [{ id: section.id, title: section.title, items: sectionItems }] : [];
+      return sectionItems.length > 0
+        ? [{ id: section.id, title: section.title, items: sectionItems }]
+        : [];
     }),
   ];
 
+  const ordered = groups.flatMap((group) => group.items);
+  const itemIndexById = new Map(ordered.map((item, index) => [item.id, index + 1]));
+  const steps = ordered.map((item) => ({
+    item,
+    status: itemState(data.submissionsByItem.get(item.id) ?? [], data.reviewsBySubmission),
+  }));
+  const next = steps.find((s) => ["未登记", "需重交", "部分得分"].includes(s.status));
   return (
     <div className="space-y-6">
       <PageHeader
@@ -101,8 +120,12 @@ export default async function StudentTaskDetailPage({ params }: PageProps) {
           <AssignmentTypeBadge type={assignment.assignment_type} />
           <AssignmentStatusBadge status={assignment.status} />
           <RecipientStatusBadge recipient={data.recipient} assignment={assignment} />
-          <Badge variant="outline">开始：{formatDateTime(assignment.start_at)}</Badge>
-          <Badge variant="outline">截止：{formatDateTime(assignment.due_at)}</Badge>
+          <Badge variant="outline">
+            开始：{assignment.start_at ? formatDateTime(assignment.start_at) : "发布即开始"}
+          </Badge>
+          <Badge variant="outline">
+            截止：{assignment.due_at ? formatDateTime(assignment.due_at) : "不限"}
+          </Badge>
           {assignment.due_at && assignment.allow_late ? (
             <Badge variant="warning">
               {assignment.late_until_at
@@ -117,12 +140,15 @@ export default async function StudentTaskDetailPage({ params }: PageProps) {
       <Card>
         <CardHeader className="gap-1">
           <CardTitle>训练进度</CardTitle>
-          <CardDescription>进度由教练审核结果自动更新，学生端只读</CardDescription>
+          <CardDescription>
+            通过和部分得分均计入已验证进度，具体结果见每题审核记录。
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              已通过 {progress?.items_accepted ?? 0} / {progress?.items_total ?? data.items.length} 题
+              已验证 {progress?.items_accepted ?? 0} / {progress?.items_total ?? data.items.length}{" "}
+              题
             </span>
             <span className="tabular-nums">{percent}%</span>
           </div>
@@ -131,8 +157,31 @@ export default async function StudentTaskDetailPage({ params }: PageProps) {
             {progress && progress.items_pending_review > 0
               ? `另有 ${progress.items_pending_review} 题提交待教练审核。`
               : "没有待审核的提交。"}
-            {progress?.last_submission_at ? ` 最近一次提交：${formatDateTime(progress.last_submission_at)}。` : ""}
+            {progress?.last_submission_at
+              ? ` 最近一次提交：${formatDateTime(progress.last_submission_at)}。`
+              : ""}
           </p>
+          {steps.length > 0 && (
+            <nav aria-label="题目导航" className="flex flex-wrap items-center gap-2 pt-3">
+              {availability.allowed && next && (
+                <Button asChild>
+                  <a href={`#problem-${next.item.id}`}>
+                    继续第 {itemIndexById.get(next.item.id)} 题
+                  </a>
+                </Button>
+              )}
+              {steps.map(({ item, status }, index) => (
+                <a
+                  key={item.id}
+                  href={`#problem-${item.id}`}
+                  aria-label={`第 ${index + 1} 题 ${item.title_snapshot} ${status}`}
+                  className="rounded-md border px-3 py-2 text-xs hover:border-primary"
+                >
+                  {index + 1} · {status}
+                </a>
+              ))}
+            </nav>
+          )}
         </CardContent>
       </Card>
 
@@ -174,7 +223,9 @@ export default async function StudentTaskDetailPage({ params }: PageProps) {
 
       <Card>
         <CardContent className="pt-5 text-xs text-muted-foreground">
-          提示：登记提交只记录 OJ 链接与自报结果，验证状态由教练审核决定；同一提交链接不可重复登记。若题目链接无法打开，请确认 OJ 站点状态或联系教练更新题目链接。
+          提示：登记提交只记录 OJ
+          链接与自报结果，验证状态由教练审核决定；同一提交链接不可重复登记。若题目链接无法打开，请确认
+          OJ 站点状态或联系教练更新题目链接。
         </CardContent>
       </Card>
     </div>

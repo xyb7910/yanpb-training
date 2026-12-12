@@ -52,6 +52,8 @@ export async function reviewSubmissionAction(
   if (!reviewId) return actionError("审核失败：数据库未返回审核记录 ID");
 
   revalidatePath("/coach/submissions");
+  revalidatePath("/coach/dashboard");
+  revalidatePath("/coach/analytics");
   const assignmentId = formData.get("assignment_id");
   if (typeof assignmentId === "string" && assignmentId) {
     revalidatePath(`/coach/assignments/${assignmentId}`);

@@ -1,4 +1,5 @@
 ﻿import { createServerClient as createSsrServerClient } from "@supabase/ssr";
+import { returnPath } from "./lib/auth/workflow";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv, hasSupabaseEnv } from "@/lib/env";
 
@@ -6,12 +7,15 @@ const PROTECTED_PREFIXES = ["/org", "/coach", "/student", "/admin"];
 const AUTH_PAGES = ["/login", "/register", "/forgot-password"];
 
 function isProtected(pathname: string): boolean {
-  return PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
 }
 
 export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-pathname", request.nextUrl.pathname);
+  const destination = returnPath(request.nextUrl.pathname, request.nextUrl.searchParams);
+  requestHeaders.set("x-pathname", destination);
 
   let response = NextResponse.next({ request: { headers: requestHeaders } });
 
@@ -48,13 +52,13 @@ export async function proxy(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";
-    loginUrl.searchParams.set("next", pathname);
+    loginUrl.searchParams.set("next", destination);
     return NextResponse.redirect(loginUrl);
   }
 
   if (user && AUTH_PAGES.includes(pathname)) {
     const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = "/student/home";
+    homeUrl.pathname = "/workspace";
     homeUrl.search = "";
     return NextResponse.redirect(homeUrl);
   }
@@ -63,6 +67,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$).*)",
+  ],
 };
-

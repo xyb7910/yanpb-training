@@ -78,7 +78,26 @@ export default async function StudentHomePage() {
         }
       />
 
-      {!memberships.length && <JoinTeam first />}
+      {!memberships.length && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <JoinTeam first />
+          <Card>
+            <CardHeader>
+              <CardTitle>我是教练</CardTitle>
+              <CardDescription>
+                创建自己的机构后，就可以建立班级、邀请学生和分发训练。
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild variant="outline">
+                <Link href="/org/new">
+                  创建机构 <ArrowRight />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {overview.error ? (
         <Alert variant="error" title="数据加载失败">
@@ -102,7 +121,7 @@ export default async function StudentHomePage() {
         <StatCard
           label="已完成任务"
           value={overview.stats.completed}
-          hint="累计完成并通过审核"
+          hint="全部题目已验证"
           icon={<CheckCircle2 className="size-4" />}
         />
         <StatCard

@@ -1,5 +1,6 @@
 "use server";
 
+import { rememberOrg } from "@/lib/auth/preference";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -32,13 +33,13 @@ export async function createOrganizationAction(
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requireUser();
+  const { user } = await requireUser();
 
   const parsed = parseForm(formData, createOrganizationSchema);
   if (!parsed.success) return actionError(parsed.message, parsed.fieldErrors);
 
   const supabase = await createServerClient();
-  const { error } = await supabase.rpc("create_organization", {
+  const { data: orgId, error } = await supabase.rpc("create_organization", {
     p_name: parsed.data.name,
     p_slug: parsed.data.slug,
     p_description: parsed.data.description ? parsed.data.description : null,
@@ -49,6 +50,7 @@ export async function createOrganizationAction(
     return actionError(toUserMessage(error));
   }
 
+  if (orgId) await rememberOrg(user.id, orgId);
   revalidatePath("/", "layout");
   redirect(`/org/${parsed.data.slug}/dashboard`);
 }

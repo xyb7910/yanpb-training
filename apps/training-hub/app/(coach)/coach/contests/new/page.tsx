@@ -3,10 +3,18 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Alert, Button, EmptyState, PageHeader } from "@yanpb/ui";
 import { requireUser } from "@/lib/auth/session";
-import { readSearchParam, resolveContestOrg, type SearchParamsInput } from "@/features/contests/org-context";
+import {
+  readSearchParam,
+  resolveContestOrg,
+  type SearchParamsInput,
+} from "@/features/contests/org-context";
 import { loadContestFormOptions } from "@/features/contests/queries";
 import { defaultContestStartAt } from "@/features/contests/datetime";
-import { CoachOrgBar, NoContestOrgState, QueryErrorState } from "@/features/contests/components/states";
+import {
+  CoachOrgBar,
+  NoContestOrgState,
+  QueryErrorState,
+} from "@/features/contests/components/states";
 import { ContestCreateForm } from "@/features/contests/components/contest-create-form";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +40,8 @@ export default async function NewContestPage({ searchParams }: PageProps) {
   }
 
   const orgId = ctx.membership.orgId;
-  const loaded = await loadContestFormOptions(orgId);
+  const requested = readSearchParam(sp, "version");
+  const loaded = await loadContestFormOptions(orgId, requested);
 
   return (
     <div className="space-y-5">
@@ -53,7 +62,7 @@ export default async function NewContestPage({ searchParams }: PageProps) {
           </Button>
         }
       />
-      <CoachOrgBar ctx={ctx} basePath="/coach/contests" />
+      <CoachOrgBar ctx={ctx} basePath="/coach/contests/new" />
 
       {"error" in loaded ? (
         <QueryErrorState
@@ -63,18 +72,29 @@ export default async function NewContestPage({ searchParams }: PageProps) {
         />
       ) : (
         <>
+          {requested && !loaded.data.sourceVersions.some((v) => v.versionId === requested) && (
+            <Alert variant="warning">所选版本不可用，请重新选择本机构的已发布版本。</Alert>
+          )}
           {loaded.data.classes.length === 0 ? (
             <Alert variant="warning" title="当前机构还没有可管理的班级">
-              请先在「机构管理 → 班级」创建班级并加入学生，再创建模拟赛。
+              请先
+              <Link className="underline" href={`/org/${ctx.membership.slug}/classes`}>
+                创建班级并加入学生
+              </Link>
+              ，再创建模拟赛。
             </Alert>
           ) : null}
           {loaded.data.sourceVersions.length === 0 ? (
             <Alert variant="warning" title="没有可用的已发布题单版本">
-              模拟赛必须基于已发布的题单版本；请先到「题单」发布一个版本。
+              请先
+              <Link className="underline" href="/coach/training-sets">
+                发布一个题单版本
+              </Link>
+              。
             </Alert>
           ) : null}
 
-          {loaded.data.classes.length === 0 && loaded.data.sourceVersions.length === 0 ? (
+          {loaded.data.classes.length === 0 || loaded.data.sourceVersions.length === 0 ? (
             <EmptyState
               title="暂时无法创建模拟赛"
               description="需要至少一个可管理班级和一个已发布题单版本。"
@@ -86,6 +106,8 @@ export default async function NewContestPage({ searchParams }: PageProps) {
             />
           ) : (
             <ContestCreateForm
+              key={orgId + ":" + requested}
+              initialVersionId={requested}
               orgId={orgId}
               defaultStartAt={defaultContestStartAt()}
               classes={loaded.data.classes.map(({ classRow }) => ({

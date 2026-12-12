@@ -95,6 +95,24 @@ export default async function TrainingSetEditorPage({
             <Button variant="outline" asChild>
               <Link href="/coach/training-sets">返回题单列表</Link>
             </Button>
+            {activeVersion?.status === "published" && (
+              <Button asChild>
+                <Link
+                  href={`/coach/assignments/new?org=${workspace.org.id}&version=${activeVersion.id}`}
+                >
+                  分发此版本
+                </Link>
+              </Button>
+            )}
+            {activeVersion?.status === "published" && (
+              <Button variant="outline" asChild>
+                <Link
+                  href={`/coach/contests/new?org=${workspace.org.id}&version=${activeVersion.id}`}
+                >
+                  用于模拟赛
+                </Link>
+              </Button>
+            )}
             {data.latestPublication?.status === "approved" ? (
               <Button variant="outline" asChild>
                 <Link href="/marketplace">查看公开市场</Link>

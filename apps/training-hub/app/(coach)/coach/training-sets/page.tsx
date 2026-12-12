@@ -175,6 +175,14 @@ async function TrainingSetsSection({
                       <span className="text-muted-foreground">无版本</span>
                     )}
                     <p className="mt-0.5 text-xs text-muted-foreground">{row.itemCount} 道题</p>
+                    {row.version?.status === "published" && (
+                      <Link
+                        className="inline-flex py-2 font-medium text-primary hover:underline"
+                        href={`/coach/assignments/new?org=${orgId}&version=${row.version.id}`}
+                      >
+                        分发任务
+                      </Link>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Badge variant={visibilityVariant(row.set.visibility)}>

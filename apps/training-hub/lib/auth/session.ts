@@ -1,3 +1,5 @@
+import { orderedMemberships, workspaceHome } from "./workflow";
+import { preferredOrg } from "./preference";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -43,7 +45,11 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .maybeSingle();
 
   return { user: { id: user.id, email: user.email ?? null }, profile: profile ?? null };
 });
@@ -63,7 +69,8 @@ export async function requireUser(): Promise<SessionContext> {
   if (session) return session;
 
   const pathname = await currentPathname();
-  const target = pathname && pathname !== "/login" ? `/login?next=${encodeURIComponent(pathname)}` : "/login";
+  const target =
+    pathname && pathname !== "/login" ? `/login?next=${encodeURIComponent(pathname)}` : "/login";
   redirect(target);
 }
 
@@ -85,7 +92,7 @@ export const getMyMemberships = cache(async (): Promise<MembershipSummary[]> => 
   const { data: orgs } = await supabase.from("organizations").select("*").in("id", orgIds);
   const orgMap = new Map((orgs ?? []).map((org) => [org.id, org]));
 
-  return memberships.flatMap((membership) => {
+  const rows = memberships.flatMap((membership) => {
     const org = orgMap.get(membership.org_id);
     if (!org) return [];
     return [
@@ -98,6 +105,7 @@ export const getMyMemberships = cache(async (): Promise<MembershipSummary[]> => 
       },
     ];
   });
+  return orderedMemberships(rows, await preferredOrg(session.user.id));
 });
 
 /** Resolves the organization context for `/org/[orgSlug]` routes. */
@@ -105,7 +113,11 @@ export const getActiveOrgContext = cache(async (orgSlug: string): Promise<Member
   const session = await requireUser();
   const supabase = await createServerClient();
 
-  const { data: org } = await supabase.from("organizations").select("*").eq("slug", orgSlug).maybeSingle();
+  const { data: org } = await supabase
+    .from("organizations")
+    .select("*")
+    .eq("slug", orgSlug)
+    .maybeSingle();
   if (!org) notFound();
 
   const { data: membership } = await supabase
@@ -128,35 +140,41 @@ export function requireOrgRole(ctx: MembershipContext, allowed: readonly OrgRole
 }
 
 /** Active class memberships of the current user inside one organization. */
-export const getMyClassRoles = cache(async (orgId: string): Promise<Map<string, ClassMember["role"]>> => {
-  const session = await getSession();
-  if (!session) return new Map();
+export const getMyClassRoles = cache(
+  async (orgId: string): Promise<Map<string, ClassMember["role"]>> => {
+    const session = await getSession();
+    if (!session) return new Map();
 
-  const supabase = await createServerClient();
-  const { data: classIds } = await supabase.from("classes").select("id").eq("org_id", orgId);
-  if (!classIds || classIds.length === 0) return new Map();
+    const supabase = await createServerClient();
+    const { data: classIds } = await supabase.from("classes").select("id").eq("org_id", orgId);
+    if (!classIds || classIds.length === 0) return new Map();
 
-  const { data: members } = await supabase
-    .from("class_members")
-    .select("class_id, role")
-    .eq("user_id", session.user.id)
-    .eq("status", "active")
-    .in(
-      "class_id",
-      classIds.map((c) => c.id),
-    );
+    const { data: members } = await supabase
+      .from("class_members")
+      .select("class_id, role")
+      .eq("user_id", session.user.id)
+      .eq("status", "active")
+      .in(
+        "class_id",
+        classIds.map((c) => c.id),
+      );
 
-  const map = new Map<string, ClassMember["role"]>();
-  for (const member of members ?? []) map.set(member.class_id, member.role);
-  return map;
-});
+    const map = new Map<string, ClassMember["role"]>();
+    for (const member of members ?? []) map.set(member.class_id, member.role);
+    return map;
+  },
+);
 
 /** Class rows (with the caller's class role) the current user can see in an org. */
 export const getMyClasses = cache(
   async (orgId: string): Promise<Array<{ classRow: ClassRow; classRole: ClassMember["role"] }>> => {
     const session = await requireUser();
     const supabase = await createServerClient();
-    const { data: classes } = await supabase.from("classes").select("*").eq("org_id", orgId).order("created_at");
+    const { data: classes } = await supabase
+      .from("classes")
+      .select("*")
+      .eq("org_id", orgId)
+      .order("created_at");
     if (!classes || classes.length === 0) return [];
 
     const { data: members } = await supabase
@@ -196,7 +214,10 @@ export const getPlatformRoles = cache(async (): Promise<string[]> => {
   const session = await getSession();
   if (!session) return [];
   const supabase = await createServerClient();
-  const { data } = await supabase.from("platform_roles").select("role").eq("user_id", session.user.id);
+  const { data } = await supabase
+    .from("platform_roles")
+    .select("role")
+    .eq("user_id", session.user.id);
   return (data ?? []).map((row) => row.role);
 });
 
@@ -216,7 +237,6 @@ export async function requirePlatformAdmin(): Promise<SessionContext & { roles: 
 
 /** Home route after login, derived from the caller's memberships. */
 export async function resolveHomePath(): Promise<string> {
-  const memberships = await getMyMemberships();
-  const first = memberships[0];
-  return first ? `/org/${first.slug}/dashboard` : "/student/home";
+  const [members, roles] = await Promise.all([getMyMemberships(), getPlatformRoles()]);
+  return workspaceHome(members, roles);
 }

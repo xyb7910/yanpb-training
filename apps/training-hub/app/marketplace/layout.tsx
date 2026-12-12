@@ -1,8 +1,10 @@
+import { getSession } from "@/lib/auth/session";
+export const dynamic = "force-dynamic";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
 
 /** 市场路由布局：与公共站一致的头尾导航。 */
-export default function MarketplaceLayout({ children }: { children: React.ReactNode }) {
+export default async function MarketplaceLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -11,7 +13,7 @@ export default function MarketplaceLayout({ children }: { children: React.ReactN
       >
         跳到主内容
       </a>
-      <SiteHeader />
+      <SiteHeader signedIn={Boolean(await getSession())} />
       <main id="main" className="flex-1">
         {children}
       </main>

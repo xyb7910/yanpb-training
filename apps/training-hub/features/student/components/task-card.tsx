@@ -55,8 +55,10 @@ export function TaskCard({ item }: { item: TaskListItem }) {
           </div>
           <Progress value={percent} tone={done ? "success" : overdue ? "warning" : "primary"} />
           <p className="text-xs text-muted-foreground tabular-nums">
-            {itemsAccepted}/{itemsTotal || 0} 题已通过
-            {progress && progress.items_pending_review > 0 ? ` · ${progress.items_pending_review} 题待审核` : ""}
+            {itemsAccepted}/{itemsTotal || 0} 题已验证
+            {progress && progress.items_pending_review > 0
+              ? ` · ${progress.items_pending_review} 题待审核`
+              : ""}
           </p>
         </div>
       </div>

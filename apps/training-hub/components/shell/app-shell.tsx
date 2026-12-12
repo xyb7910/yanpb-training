@@ -33,9 +33,20 @@ export function AppShell({
   if (!destinations.includes("/student/home")) {
     shortcuts.items.push({ href: "/student/home", label: "学生训练中心", icon: "home" });
   }
-  if (!destinations.includes("/coach/dashboard") && memberships.some((m) => isOrgManager(m.role))) {
+  if (
+    !destinations.includes("/coach/dashboard") &&
+    !destinations.includes("/coach/submissions") &&
+    memberships.some((m) => isOrgManager(m.role))
+  ) {
     shortcuts.items.push({ href: "/coach/dashboard", label: "教练工作台", icon: "dashboard" });
   }
+  if (
+    !destinations.includes("/coach/submissions") &&
+    memberships.some((m) => m.role === "assistant")
+  ) {
+    shortcuts.items.push({ href: "/coach/submissions", label: "提交审核", icon: "review" });
+  }
+  shortcuts.items.push({ href: "/marketplace", label: "题单市场", icon: "marketplace" });
   const sections = shortcuts.items.length ? [...nav, shortcuts] : nav;
 
   return (

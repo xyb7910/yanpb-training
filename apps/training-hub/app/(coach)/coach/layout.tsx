@@ -3,7 +3,7 @@ import { isOrgManager } from "@yanpb/auth-helpers";
 import { AppShell } from "@/components/shell/app-shell";
 import type { NavSection } from "@/components/shell/nav-types";
 import { CoachAccessDenied } from "@/features/problems/components/access-denied";
-import { getCoachWorkspace } from "@/features/problems/lib/coach-context";
+
 import { getMyMemberships, requireUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,7 @@ export default async function CoachLayout({ children }: { children: ReactNode })
     return <CoachAccessDenied memberships={memberships} />;
   }
 
-  const workspace = await getCoachWorkspace();
+  const current = memberships.find((m) => isOrgManager(m.role) || m.role === "assistant");
 
   const nav: NavSection[] = [
     {
@@ -51,6 +51,13 @@ export default async function CoachLayout({ children }: { children: ReactNode })
     },
   ];
 
+  if (current?.role === "assistant") {
+    for (const section of nav)
+      section.items = section.items.filter(
+        (item) =>
+          item.icon === "submissions" || item.icon === "analytics" || item.icon === "contests",
+      );
+  }
   return (
     <AppShell
       nav={nav}
@@ -60,7 +67,7 @@ export default async function CoachLayout({ children }: { children: ReactNode })
         avatarUrl: profile?.avatar_url ?? null,
       }}
       memberships={memberships}
-      org={workspace ? { name: workspace.org.name, slug: workspace.org.slug } : null}
+      org={current ?? null}
       profileHref="/student/profile"
     >
       {children}

@@ -19,7 +19,10 @@ export function CalendarGrid({
     <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <div className="grid grid-cols-7 border-b border-border bg-muted/60">
         {WEEKDAY_LABELS.map((label) => (
-          <div key={label} className="px-2 py-2 text-center text-xs font-medium text-muted-foreground">
+          <div
+            key={label}
+            className="px-2 py-2 text-center text-xs font-medium text-muted-foreground"
+          >
             {label}
           </div>
         ))}
@@ -48,7 +51,9 @@ export function CalendarGrid({
                   {cell.day}
                 </span>
                 {due.length + onlyCompleted.length > 0 ? (
-                  <span className="text-[10px] text-muted-foreground">{due.length + onlyCompleted.length} 项</span>
+                  <span className="text-[10px] text-muted-foreground">
+                    {due.length + onlyCompleted.length} 项
+                  </span>
                 ) : null}
               </div>
               <div className="space-y-1">
@@ -56,7 +61,7 @@ export function CalendarGrid({
                   <Link
                     key={`due-${mark.assignmentId}`}
                     href={`/student/tasks/${mark.assignmentId}`}
-                    title={`截止：${mark.title}（已通过 ${mark.itemsAccepted}/${mark.itemsTotal} 题）`}
+                    title={`截止：${mark.title}（已验证 ${mark.itemsAccepted}/${mark.itemsTotal} 题）`}
                     className={cn(
                       "block truncate rounded px-1 py-0.5 text-[11px] transition-colors",
                       mark.done
@@ -71,7 +76,7 @@ export function CalendarGrid({
                   <Link
                     key={`done-${mark.assignmentId}`}
                     href={`/student/tasks/${mark.assignmentId}`}
-                    title={`已完成：${mark.title}（已通过 ${mark.itemsAccepted}/${mark.itemsTotal} 题）`}
+                    title={`已完成：${mark.title}（已验证 ${mark.itemsAccepted}/${mark.itemsTotal} 题）`}
                     className="block truncate rounded bg-success/15 px-1 py-0.5 text-[11px] text-success transition-colors hover:bg-success/25"
                   >
                     ✓ {mark.title}

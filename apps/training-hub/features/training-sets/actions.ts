@@ -173,6 +173,8 @@ export async function createTrainingSetAction(
   const workspace = await getCoachWorkspace();
   if (!workspace) return actionError("当前账号没有教练权限，无法创建题单。");
 
+  if (workspace.org.id !== formData.get("orgId"))
+    return actionError("当前机构已更换，请刷新页面确认所属机构后再创建。");
   const parsed = parseForm(stripEmptyFields(formData, ["description"]), trainingSetInputSchema);
   if (!parsed.success) return actionError(parsed.message, parsed.fieldErrors);
   const input = parsed.data;
@@ -308,7 +310,7 @@ export async function publishVersionAction(
   }
 
   revalidateSet(ctx.set.id);
-  return actionSuccess("版本已发布，历史版本不可修改");
+  redirectToEditor(ctx.set.id, { version: draft.id, ok: "版本已发布，可以分发给班级或学生。" });
 }
 
 /** Creates a new draft, optionally copying all sections/items from a published version. */

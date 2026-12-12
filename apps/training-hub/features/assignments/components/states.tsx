@@ -1,3 +1,4 @@
+import { switchWorkspace } from "@/lib/auth/actions";
 import Link from "next/link";
 import { AlertTriangle, Building2 } from "lucide-react";
 import { Button, EmptyState } from "@yanpb/ui";
@@ -54,7 +55,7 @@ export function NoCoachingOrgState({ description }: { description?: string }) {
 
 /**
  * 页面顶部机构条：显示当前机构；若用户有多个可用机构，提供切换入口。
- * /coach 路由不带 orgSlug，机构切换通过 ?org= 参数实现。
+ * /coach 路由不带 orgSlug，机构切换同步更新工作区偏好。
  */
 export function CoachOrgBar({
   ctx,
@@ -76,20 +77,18 @@ export function CoachOrgBar({
         当前机构：<span className="font-medium text-foreground">{ctx.membership.name}</span>
       </span>
       {ctx.options.length > 1 ? (
-        <span className="inline-flex flex-wrap items-center gap-1.5">
+        <div className="inline-flex flex-wrap items-center gap-1.5">
           <span>切换：</span>
           {ctx.options
             .filter((option) => option.orgId !== ctx.membership.orgId)
             .map((option) => (
-              <Link
-                key={option.orgId}
-                href={`${basePath}?org=${option.orgId}`}
-                className="rounded-md border border-border px-2 py-0.5 transition-colors hover:bg-muted hover:text-foreground"
-              >
-                {option.name}
-              </Link>
+              <form key={option.orgId} action={switchWorkspace.bind(null, option.orgId, basePath)}>
+                <button className="min-h-9 cursor-pointer rounded-md border px-3 hover:bg-muted hover:text-foreground">
+                  {option.name}
+                </button>
+              </form>
             ))}
-        </span>
+        </div>
       ) : null}
     </div>
   );

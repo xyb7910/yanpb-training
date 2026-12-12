@@ -9,6 +9,7 @@
  * - 学生端绝不修改 `student_submissions.status` / 验证结果（无对应 Update，RPC 也不允许）。
  */
 
+import { shanghaiDateTimeToIso } from "@/features/contests/datetime";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { submissionInputSchema, updateProfileSchema, parseForm } from "@yanpb/shared-validation";
@@ -31,14 +32,16 @@ function toActionMessage(error: unknown): string {
 
 function toIsoOrNull(value: string | undefined): { iso: string | null; invalid: boolean } {
   if (!value || value.trim().length === 0) return { iso: null, invalid: false };
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return { iso: null, invalid: true };
-  return { iso: date.toISOString(), invalid: false };
+  const iso = shanghaiDateTimeToIso(value);
+  return { iso, invalid: !iso };
 }
 
 /* ------------------------------ 登记提交 ------------------------------- */
 
-export async function registerSubmissionAction(_prevState: ActionState, formData: FormData): Promise<ActionState> {
+export async function registerSubmissionAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   await requireUser();
 
   const parsed = parseForm(formData, submissionInputSchema);
@@ -85,9 +88,14 @@ const profileFormSchema = updateProfileSchema
     if (value.avatarUrl && value.avatarUrl.length > 0) {
       try {
         const url = new URL(value.avatarUrl);
-        if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("unsupported protocol");
+        if (url.protocol !== "https:" && url.protocol !== "http:")
+          throw new Error("unsupported protocol");
       } catch {
-        ctx.addIssue({ code: "custom", path: ["avatarUrl"], message: "头像链接必须是合法的 http(s) 地址" });
+        ctx.addIssue({
+          code: "custom",
+          path: ["avatarUrl"],
+          message: "头像链接必须是合法的 http(s) 地址",
+        });
       }
     }
     if (value.timezone && value.timezone.length > 0) {
@@ -103,7 +111,10 @@ const profileFormSchema = updateProfileSchema
     }
   });
 
-export async function updateProfileAction(_prevState: ActionState, formData: FormData): Promise<ActionState> {
+export async function updateProfileAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const { user } = await requireUser();
 
   const parsed = parseForm(formData, profileFormSchema);
@@ -137,7 +148,10 @@ export async function updateProfileAction(_prevState: ActionState, formData: For
 
 /* -------------------------------- 通知已读 -------------------------------- */
 
-export async function markNotificationReadAction(_prevState: ActionState, formData: FormData): Promise<ActionState> {
+export async function markNotificationReadAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   await requireUser();
   const notificationId = formValue(formData, "notificationId");
   if (!isUuid(notificationId)) return actionError("通知标识无效，请刷新页面后重试。");

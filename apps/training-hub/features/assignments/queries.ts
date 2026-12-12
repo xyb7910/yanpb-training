@@ -367,9 +367,9 @@ export type AssignmentFormOptions = {
 
 export async function loadAssignmentFormOptions(
   orgId: string,
+  requestedVersion?: string,
 ): Promise<Loaded<AssignmentFormOptions>> {
   const classes = await loadSelectableClasses(orgId);
-  const training = await createTrainingClient();
   // class_members / profiles 属于 public schema。
   const publicClient = await createServerClient();
 
@@ -398,6 +398,17 @@ export async function loadAssignmentFormOptions(
     }
   }
 
+  const options = await loadPublishedVersions(orgId, requestedVersion);
+  if ("error" in options) return options;
+  const sourceVersions = options.data;
+  return { data: { classes, students, sourceVersions } };
+}
+
+export async function loadPublishedVersions(
+  orgId: string,
+  requestedVersion?: string,
+): Promise<Loaded<SourceVersionOption[]>> {
+  const training = await createTrainingClient();
   // 本机构已发布题单版本（来源下拉）。
   const { data: sets, error: setsError } = await training
     .from("training_sets")
@@ -420,15 +431,38 @@ export async function loadAssignmentFormOptions(
       .limit(200);
     if (versionsError) return { error: toUserMessage(versionsError) };
 
+    if (
+      requestedVersion &&
+      versions &&
+      !versions.some((v) => v.id === requestedVersion) &&
+      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestedVersion)
+    ) {
+      const { data: extra, error } = await training
+        .from("training_set_versions")
+        .select("id, training_set_id, version_no, title_snapshot, published_at")
+        .eq("id", requestedVersion)
+        .eq("status", "published")
+        .in("training_set_id", setIds)
+        .maybeSingle();
+      if (error) return { error: toUserMessage(error) };
+      if (extra) versions.unshift(extra);
+    }
     const versionIds = (versions ?? []).map((version) => version.id);
     const itemCounts = new Map<string, number>();
     if (versionIds.length > 0) {
-      const { data: items, error: itemsError } = await training
-        .from("training_set_items")
-        .select("version_id")
-        .in("version_id", versionIds);
-      if (itemsError) return { error: toUserMessage(itemsError) };
-      for (const item of items ?? []) collectionIncrement(itemCounts, item.version_id);
+      // Supabase caps a single result page. Count all visible items in stable order.
+      const batchSize = 500;
+      for (let offset = 0; ; offset += batchSize) {
+        const { data: items, error: itemsError } = await training
+          .from("training_set_items")
+          .select("version_id")
+          .in("version_id", versionIds)
+          .order("id")
+          .range(offset, offset + batchSize - 1);
+        if (itemsError) return { error: toUserMessage(itemsError) };
+        for (const item of items ?? []) collectionIncrement(itemCounts, item.version_id);
+        if (!items || items.length < batchSize) break;
+      }
     }
 
     // 只提供「已发布且含题目」的版本：DB RPC 要求任务至少有一道题，0 题版本无法发布。
@@ -445,7 +479,7 @@ export async function loadAssignmentFormOptions(
       .filter((version) => version.itemCount > 0);
   }
 
-  return { data: { classes, students, sourceVersions } };
+  return { data: sourceVersions };
 }
 
 function collectionIncrement(map: Map<string, number>, key: string) {

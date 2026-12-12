@@ -1,8 +1,9 @@
+import { selectOrg } from "@/lib/auth/workflow";
 /**
  * /coach/* 路由不带 orgSlug，机构上下文由「当前用户 + 可选 ?org= 参数」推导：
  * 1. getMyMemberships() 取全部机构成员关系；
  * 2. 按权限过滤（任务管理 = isOrgManager；审核队列允许 assistant，RLS 兜底）；
- * 3. ?org= 命中则选中，否则选第一个可用机构。
+ * 3. ?org= 命中则选中，未指定时按工作区偏好排序。
  *
  * 安全注意：?org= 只用于「在本人的机构列表中选择」，绝不会放宽 RLS；
  * 所有查询仍显式 `.eq("org_id", org.id)`，写操作在 Server Action 内二次校验角色。
@@ -69,11 +70,8 @@ export async function resolveCoachingOrg(options?: {
     options?.allowAssistant ? isReviewerRole(membership.role) : isOrgManager(membership.role),
   );
 
-  const selected =
-    allowedOrgs.find((membership) => membership.orgId === options?.orgParam) ??
-    allowedOrgs[0] ??
-    null;
-
+  const active = memberships.find((m) => isOrgManager(m.role) || m.role === "assistant");
+  const selected = selectOrg(allowedOrgs, options?.orgParam ?? active?.orgId);
   if (!selected) return null;
 
   return {

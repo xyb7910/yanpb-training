@@ -91,3 +91,14 @@ test("手机端角色切换、登录回跳和密码可见性", async ({ page }) 
   await page.getByRole("button", { name: "隐藏密码" }).click();
   await expect(password).toHaveAttribute("type", "password");
 });
+
+test("未登录访问分发链接，登录和注册均保留机构与版本", async ({ page }) => {
+  const target = "/coach/assignments/new?org=team&version=published";
+  await page.goto(target);
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await expect(page.locator('input[name="next"]')).toHaveValue(target);
+  await page.getByRole("link", { name: "没有账号？注册" }).click();
+  await expect(page.locator('input[name="next"]')).toHaveValue(target);
+  await page.getByRole("link", { name: "直接登录" }).click();
+  await expect(page.locator('input[name="next"]')).toHaveValue(target);
+});

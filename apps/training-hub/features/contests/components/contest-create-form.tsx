@@ -1,4 +1,5 @@
 "use client";
+import { submitDraft } from "@/lib/submit-form";
 
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
@@ -39,7 +40,17 @@ export type ContestFormVersion = {
 const nativeSelectClass =
   "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
-function CheckboxRow({ name, value, label, hint }: { name: string; value: string; label: string; hint?: string }) {
+function CheckboxRow({
+  name,
+  value,
+  label,
+  hint,
+}: {
+  name: string;
+  value: string;
+  label: string;
+  hint?: string;
+}) {
   return (
     <label className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60">
       <input type="checkbox" name={name} value={value} className="mt-0.5 size-4 accent-primary" />
@@ -60,6 +71,7 @@ export function ContestCreateForm({
   classes,
   sourceVersions,
   defaultStartAt,
+  initialVersionId,
   defaultDurationMinutes = 180,
   defaultPointsPerItem = 100,
 }: {
@@ -67,16 +79,20 @@ export function ContestCreateForm({
   classes: ContestFormClass[];
   sourceVersions: ContestFormVersion[];
   defaultStartAt: string;
+  initialVersionId?: string;
   defaultDurationMinutes?: number;
   defaultPointsPerItem?: number;
 }) {
   const [state, formAction, isPending] = useActionState(createContestAction, IDLE_ACTION_STATE);
-  const [sourceVersionId, setSourceVersionId] = useState("");
+  const initial = sourceVersions.find((v) => v.versionId === initialVersionId);
+  const [sourceVersionId, setSourceVersionId] = useState(initial?.versionId ?? "");
+  const [title, setTitle] = useState(initial?.titleSnapshot.slice(0, 120) ?? "");
   const [startAt, setStartAt] = useState(defaultStartAt);
   const [durationMinutes, setDurationMinutes] = useState(String(defaultDurationMinutes));
   const [allowLate, setAllowLate] = useState(false);
 
-  const selectedVersion = sourceVersions.find((version) => version.versionId === sourceVersionId) ?? null;
+  const selectedVersion =
+    sourceVersions.find((version) => version.versionId === sourceVersionId) ?? null;
   const fieldErrors = state.status === "error" ? state.fieldErrors : undefined;
 
   const endAtLabel = useMemo(() => {
@@ -87,7 +103,7 @@ export function ContestCreateForm({
   }, [startAt, durationMinutes]);
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={submitDraft(formAction)} className="space-y-5">
       <input type="hidden" name="org_id" value={orgId} />
 
       {state.status === "error" ? (
@@ -99,19 +115,34 @@ export function ContestCreateForm({
       <Card>
         <CardHeader>
           <CardTitle>基本信息</CardTitle>
-          <CardDescription>比赛标题与说明会展示在教练工作台与学生端（模拟赛与日常训练分开统计）。</CardDescription>
+          <CardDescription>
+            比赛标题与说明会展示在教练工作台与学生端（模拟赛与日常训练分开统计）。
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <FormField label="比赛标题" htmlFor="contest-title" required error={fieldErrors?.title} className="sm:col-span-2">
+          <FormField
+            label="比赛标题"
+            htmlFor="contest-title"
+            required
+            error={fieldErrors?.title}
+            className="sm:col-span-2"
+          >
             <Input
               id="contest-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
               name="title"
               required
               maxLength={120}
               placeholder="例如：CSP-S 2026 初赛模拟赛 · 第一场"
             />
           </FormField>
-          <FormField label="比赛说明（可选）" htmlFor="contest-description" error={fieldErrors?.description} className="sm:col-span-2">
+          <FormField
+            label="比赛说明（可选）"
+            htmlFor="contest-description"
+            error={fieldErrors?.description}
+            className="sm:col-span-2"
+          >
             <Textarea
               id="contest-description"
               name="description"
@@ -131,19 +162,30 @@ export function ContestCreateForm({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <FormField label="来源题单版本" htmlFor="source-version" required error={fieldErrors?.source_version_id}>
+          <FormField
+            label="来源题单版本"
+            htmlFor="source-version"
+            required
+            error={fieldErrors?.source_version_id}
+          >
             <select
               id="source-version"
               name="source_version_id"
               required
               value={sourceVersionId}
-              onChange={(event) => setSourceVersionId(event.target.value)}
+              onChange={(event) => {
+                const next = sourceVersions.find((v) => v.versionId === event.target.value);
+                if (!title.trim() || title === selectedVersion?.titleSnapshot.slice(0, 120))
+                  setTitle(next?.titleSnapshot.slice(0, 120) ?? "");
+                setSourceVersionId(event.target.value);
+              }}
               className={nativeSelectClass}
             >
               <option value="">请选择已发布题单版本</option>
               {sourceVersions.map((version) => (
                 <option key={version.versionId} value={version.versionId}>
-                  {version.setTitle} · v{version.versionNo} · {version.titleSnapshot}（{version.itemCount} 题）
+                  {version.setTitle} · v{version.versionNo} · {version.titleSnapshot}（
+                  {version.itemCount} 题）
                 </option>
               ))}
             </select>
@@ -156,7 +198,9 @@ export function ContestCreateForm({
           ) : selectedVersion ? (
             <Alert variant="info" title={`将快照 ${selectedVersion.itemCount} 道题目`}>
               来源：{selectedVersion.setTitle} · v{selectedVersion.versionNo}
-              {selectedVersion.publishedAt ? ` · 发布于 ${formatDateTime(selectedVersion.publishedAt)}` : ""}
+              {selectedVersion.publishedAt
+                ? ` · 发布于 ${formatDateTime(selectedVersion.publishedAt)}`
+                : ""}
             </Alert>
           ) : null}
 
@@ -182,10 +226,17 @@ export function ContestCreateForm({
       <Card>
         <CardHeader>
           <CardTitle>比赛时间与计分规则</CardTitle>
-          <CardDescription>时间按 Asia/Shanghai 解析；结束时间 = 开始时间 + 比赛时长。</CardDescription>
+          <CardDescription>
+            时间按 Asia/Shanghai 解析；结束时间 = 开始时间 + 比赛时长。
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <FormField label="开始时间" htmlFor="contest-start-at" required error={fieldErrors?.start_at}>
+          <FormField
+            label="开始时间"
+            htmlFor="contest-start-at"
+            required
+            error={fieldErrors?.start_at}
+          >
             <Input
               id="contest-start-at"
               name="start_at"
@@ -215,12 +266,24 @@ export function ContestCreateForm({
             />
           </FormField>
           <div className="space-y-1 sm:col-span-2">
-            <p className="text-xs text-muted-foreground">自动计算的结束时间（仅展示，由服务端二次校验）</p>
+            <p className="text-xs text-muted-foreground">
+              自动计算的结束时间（仅展示，由服务端二次校验）
+            </p>
             <p className="text-sm font-medium tabular-nums">{endAtLabel}</p>
           </div>
 
-          <FormField label="计分模式" htmlFor="contest-scoring-mode" required error={fieldErrors?.scoring_mode}>
-            <select id="contest-scoring-mode" name="scoring_mode" defaultValue="ioi" className={nativeSelectClass}>
+          <FormField
+            label="计分模式"
+            htmlFor="contest-scoring-mode"
+            required
+            error={fieldErrors?.scoring_mode}
+          >
+            <select
+              id="contest-scoring-mode"
+              name="scoring_mode"
+              defaultValue="ioi"
+              className={nativeSelectClass}
+            >
               {SCORING_MODES.map((mode) => (
                 <option key={mode} value={mode}>
                   {SCORING_MODE_LABELS[mode]}
@@ -234,7 +297,15 @@ export function ContestCreateForm({
             error={fieldErrors?.penalty_seconds}
             hint="ICPC 模式用于同题数排名；默认 1200 秒 = 20 分钟。"
           >
-            <Input id="contest-penalty" name="penalty_seconds" type="number" min={0} max={7200} step={60} defaultValue={1200} />
+            <Input
+              id="contest-penalty"
+              name="penalty_seconds"
+              type="number"
+              min={0}
+              max={7200}
+              step={60}
+              defaultValue={1200}
+            />
           </FormField>
 
           <FormField
@@ -262,7 +333,15 @@ export function ContestCreateForm({
             error={fieldErrors?.freeze_seconds}
             hint="比赛结束前 X 秒隐藏实时榜单；0 表示不冻结。"
           >
-            <Input id="contest-freeze" name="freeze_seconds" type="number" min={0} max={7200} step={60} defaultValue={0} />
+            <Input
+              id="contest-freeze"
+              name="freeze_seconds"
+              type="number"
+              min={0}
+              max={7200}
+              step={60}
+              defaultValue={0}
+            />
           </FormField>
 
           <div className="space-y-3 sm:col-span-2">
@@ -276,8 +355,17 @@ export function ContestCreateForm({
               />
               允许赛后补交（外部 OJ 凭证补录）
             </label>
-            <FormField label="补交截止（可选）" htmlFor="contest-late-until" error={fieldErrors?.late_until_at}>
-              <Input id="contest-late-until" name="late_until_at" type="datetime-local" disabled={!allowLate} />
+            <FormField
+              label="补交截止（可选）"
+              htmlFor="contest-late-until"
+              error={fieldErrors?.late_until_at}
+            >
+              <Input
+                id="contest-late-until"
+                name="late_until_at"
+                type="datetime-local"
+                disabled={!allowLate}
+              />
             </FormField>
           </div>
 
@@ -336,7 +424,10 @@ export function ContestCreateForm({
             <Info className="size-3.5" />
             创建后立即发布并开始倒计时
           </span>
-          <Button type="submit" disabled={isPending || classes.length === 0 || sourceVersions.length === 0}>
+          <Button
+            type="submit"
+            disabled={isPending || classes.length === 0 || sourceVersions.length === 0}
+          >
             <Trophy className="size-4" />
             {isPending ? "创建中…" : "创建并发布比赛"}
           </Button>

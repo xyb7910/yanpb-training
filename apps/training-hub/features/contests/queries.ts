@@ -1,3 +1,4 @@
+import { loadPublishedVersions, type SourceVersionOption } from "@/features/assignments/queries";
 /**
  * 模拟赛服务端查询层（只读）。
  * 约束：禁止嵌套 select，所有关联数据分步查询后在内存聚合；
@@ -50,7 +51,9 @@ export type ContestListResult = {
   pageSize: number;
 };
 
-export async function loadContestsPage(filter: ContestListFilter): Promise<Loaded<ContestListResult>> {
+export async function loadContestsPage(
+  filter: ContestListFilter,
+): Promise<Loaded<ContestListResult>> {
   const training = await createTrainingClient();
 
   let query = training
@@ -74,15 +77,21 @@ export async function loadContestsPage(filter: ContestListFilter): Promise<Loade
 
   const [configsResult, targetsResult, recipientsResult, itemsResult] = await Promise.all([
     training.from("contest_configs").select("*").in("assignment_id", ids),
-    training.from("assignment_targets").select("assignment_id, target_type").in("assignment_id", ids),
+    training
+      .from("assignment_targets")
+      .select("assignment_id, target_type")
+      .in("assignment_id", ids),
     training.from("assignment_recipients").select("assignment_id").in("assignment_id", ids),
     training.from("assignment_items").select("assignment_id").in("assignment_id", ids),
   ]);
 
-  const failure = configsResult.error ?? targetsResult.error ?? recipientsResult.error ?? itemsResult.error;
+  const failure =
+    configsResult.error ?? targetsResult.error ?? recipientsResult.error ?? itemsResult.error;
   if (failure) return { error: toUserMessage(failure) };
 
-  const configs = new Map((configsResult.data ?? []).map((config) => [config.assignment_id, config]));
+  const configs = new Map(
+    (configsResult.data ?? []).map((config) => [config.assignment_id, config]),
+  );
   const classTargets = new Map<string, number>();
   for (const target of targetsResult.data ?? []) {
     if (target.target_type !== "class") continue;
@@ -146,7 +155,9 @@ export type ContestDetailData = {
 
 const SUBMISSION_PAGE_LIMIT = 300;
 
-export async function loadContestDetail(assignmentId: string): Promise<Loaded<ContestDetailData | null>> {
+export async function loadContestDetail(
+  assignmentId: string,
+): Promise<Loaded<ContestDetailData | null>> {
   const training = await createTrainingClient();
 
   const { data: assignment, error: assignmentError } = await training
@@ -159,18 +170,27 @@ export async function loadContestDetail(assignmentId: string): Promise<Loaded<Co
   // RLS 隐藏无权限数据；非模拟赛任务统一 404，避免泄露。
   if (!assignment || assignment.assignment_type !== "contest") return { data: null };
 
-  const [configResult, recipientsResult, sectionsResult, itemsResult, submissionsResult] = await Promise.all([
-    training.from("contest_configs").select("*").eq("assignment_id", assignmentId).maybeSingle(),
-    training.from("assignment_recipients").select("*").eq("assignment_id", assignmentId),
-    training.from("assignment_sections").select("*").eq("assignment_id", assignmentId).order("sort_order"),
-    training.from("assignment_items").select("*").eq("assignment_id", assignmentId).order("sort_order"),
-    training
-      .from("student_submissions")
-      .select("*")
-      .eq("assignment_id", assignmentId)
-      .order("submitted_at", { ascending: false })
-      .limit(SUBMISSION_PAGE_LIMIT),
-  ]);
+  const [configResult, recipientsResult, sectionsResult, itemsResult, submissionsResult] =
+    await Promise.all([
+      training.from("contest_configs").select("*").eq("assignment_id", assignmentId).maybeSingle(),
+      training.from("assignment_recipients").select("*").eq("assignment_id", assignmentId),
+      training
+        .from("assignment_sections")
+        .select("*")
+        .eq("assignment_id", assignmentId)
+        .order("sort_order"),
+      training
+        .from("assignment_items")
+        .select("*")
+        .eq("assignment_id", assignmentId)
+        .order("sort_order"),
+      training
+        .from("student_submissions")
+        .select("*")
+        .eq("assignment_id", assignmentId)
+        .order("submitted_at", { ascending: false })
+        .limit(SUBMISSION_PAGE_LIMIT),
+    ]);
 
   const failure =
     configResult.error ??
@@ -186,7 +206,10 @@ export async function loadContestDetail(assignmentId: string): Promise<Loaded<Co
 
   // 学生展示名（public schema，分步查询后合并）。
   const studentIds = Array.from(
-    new Set([...recipients.map((recipient) => recipient.student_id), ...submissions.map((submission) => submission.student_id)]),
+    new Set([
+      ...recipients.map((recipient) => recipient.student_id),
+      ...submissions.map((submission) => submission.student_id),
+    ]),
   );
   const studentNames = new Map<string, string>();
   if (studentIds.length > 0) {
@@ -200,7 +223,14 @@ export async function loadContestDetail(assignmentId: string): Promise<Loaded<Co
   }
 
   // 排行榜：优先视图；失败则回退到提交聚合（并明确告知教练）。
-  const scoreboardResult = await loadScoreboard(training, assignmentId, recipients, items, submissions, studentNames);
+  const scoreboardResult = await loadScoreboard(
+    training,
+    assignmentId,
+    recipients,
+    items,
+    submissions,
+    studentNames,
+  );
 
   const { data: freezeEvents, error: freezeError } = await training
     .from("contest_score_events")
@@ -210,7 +240,7 @@ export async function loadContestDetail(assignmentId: string): Promise<Loaded<Co
     .order("created_at", { ascending: false })
     .limit(1);
 
-  const lastFreezeAt = freezeError ? null : freezeEvents?.[0]?.created_at ?? null;
+  const lastFreezeAt = freezeError ? null : (freezeEvents?.[0]?.created_at ?? null);
 
   return {
     data: {
@@ -280,7 +310,10 @@ async function loadScoreboard(
       bucket.solvedItems.add(submission.assignment_item_id);
       bucket.score += itemPoints.get(submission.assignment_item_id) ?? 0;
     }
-    if (!bucket.lastEventAt || new Date(submission.submitted_at).getTime() > new Date(bucket.lastEventAt).getTime()) {
+    if (
+      !bucket.lastEventAt ||
+      new Date(submission.submitted_at).getTime() > new Date(bucket.lastEventAt).getTime()
+    ) {
       bucket.lastEventAt = submission.submitted_at;
     }
     perStudent.set(submission.student_id, bucket);
@@ -378,7 +411,8 @@ export function buildScoreDistribution(rows: ContestScoreRow[]): ScoreDistributi
   ];
   for (const row of rows) {
     const ratio = row.totalScore / topScore;
-    const index = row.totalScore <= 0 ? 0 : ratio <= 0.25 ? 1 : ratio <= 0.5 ? 2 : ratio <= 0.75 ? 3 : 4;
+    const index =
+      row.totalScore <= 0 ? 0 : ratio <= 0.25 ? 1 : ratio <= 0.5 ? 2 : ratio <= 0.75 ? 3 : 4;
     buckets[index].value += 1;
   }
   return buckets;
@@ -395,73 +429,22 @@ export function countRecipientStatus(recipients: AssignmentRecipient[]) {
 /* 创建向导选项                                                                */
 /* -------------------------------------------------------------------------- */
 
-export type ContestSourceVersionOption = {
-  versionId: string;
-  setId: string;
-  setTitle: string;
-  versionNo: number;
-  titleSnapshot: string;
-  publishedAt: string | null;
-  itemCount: number;
-};
-
+export type ContestSourceVersionOption = SourceVersionOption;
 export type ContestFormOptions = {
   classes: ManagedClass[];
   sourceVersions: ContestSourceVersionOption[];
 };
 
-export async function loadContestFormOptions(orgId: string): Promise<Loaded<ContestFormOptions>> {
-  const classes = await loadContestClasses(orgId);
-  const training = await createTrainingClient();
-
-  // 本机构已发布题单版本（模拟赛必须基于已发布版本快照）。
-  const { data: sets, error: setsError } = await training
-    .from("training_sets")
-    .select("id, title")
-    .eq("org_id", orgId)
-    .eq("status", "active")
-    .order("updated_at", { ascending: false });
-  if (setsError) return { error: toUserMessage(setsError) };
-
-  const setTitles = new Map((sets ?? []).map((set) => [set.id, set.title]));
-  const setIds = Array.from(setTitles.keys());
-
-  let sourceVersions: ContestSourceVersionOption[] = [];
-  if (setIds.length > 0) {
-    const { data: versions, error: versionsError } = await training
-      .from("training_set_versions")
-      .select("id, training_set_id, version_no, title_snapshot, published_at")
-      .in("training_set_id", setIds)
-      .eq("status", "published")
-      .order("published_at", { ascending: false })
-      .limit(200);
-    if (versionsError) return { error: toUserMessage(versionsError) };
-
-    const versionIds = (versions ?? []).map((version) => version.id);
-    const itemCounts = new Map<string, number>();
-    if (versionIds.length > 0) {
-      const { data: items, error: itemsError } = await training
-        .from("training_set_items")
-        .select("version_id")
-        .in("version_id", versionIds);
-      if (itemsError) return { error: toUserMessage(itemsError) };
-      for (const item of items ?? []) {
-        itemCounts.set(item.version_id, (itemCounts.get(item.version_id) ?? 0) + 1);
-      }
-    }
-
-    sourceVersions = (versions ?? []).map((version) => ({
-      versionId: version.id,
-      setId: version.training_set_id,
-      setTitle: setTitles.get(version.training_set_id) ?? "未命名题单",
-      versionNo: version.version_no,
-      titleSnapshot: version.title_snapshot,
-      publishedAt: version.published_at,
-      itemCount: itemCounts.get(version.id) ?? 0,
-    }));
-  }
-
-  return { data: { classes, sourceVersions } };
+export async function loadContestFormOptions(
+  orgId: string,
+  requestedVersion?: string,
+): Promise<Loaded<ContestFormOptions>> {
+  const [classes, versions] = await Promise.all([
+    loadContestClasses(orgId),
+    loadPublishedVersions(orgId, requestedVersion),
+  ]);
+  if ("error" in versions) return versions;
+  return { data: { classes, sourceVersions: versions.data } };
 }
 
 /**
@@ -493,7 +476,11 @@ export async function loadContestSourceSnapshot(
   if (!set) return { error: "来源题单不属于当前机构" };
 
   const [sectionsResult, itemsResult] = await Promise.all([
-    training.from("training_set_sections").select("*").eq("version_id", versionId).order("sort_order"),
+    training
+      .from("training_set_sections")
+      .select("*")
+      .eq("version_id", versionId)
+      .order("sort_order"),
     training.from("training_set_items").select("*").eq("version_id", versionId).order("sort_order"),
   ]);
   const failure = sectionsResult.error ?? itemsResult.error;

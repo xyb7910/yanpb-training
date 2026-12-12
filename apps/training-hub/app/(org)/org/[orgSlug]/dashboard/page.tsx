@@ -1,3 +1,4 @@
+import { switchWorkspace } from "@/lib/auth/actions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -93,6 +94,14 @@ export default async function OrgDashboardPage({
         breadcrumb={[{ label: "机构", href: `${basePath}/dashboard` }, { label: "概览" }]}
         actions={
           <>
+            {(canManage || ctx.role === "assistant") && (
+              <form action={switchWorkspace.bind(null, ctx.org.id, "/coach/dashboard")}>
+                <Button type="submit" variant="outline">
+                  {canManage ? "进入教练工作台" : "前往提交审核"}
+                  <ArrowRight />
+                </Button>
+              </form>
+            )}
             {canManage ? (
               <Button asChild variant="outline">
                 <Link href={`${basePath}/invites`}>

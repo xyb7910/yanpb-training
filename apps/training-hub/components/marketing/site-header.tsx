@@ -16,7 +16,7 @@ const NAV_LINKS = [
 ] as const;
 
 /** 公共站顶部导航（品牌 + 导航 + 主题切换 + 登录/注册）。 */
-export function SiteHeader() {
+export function SiteHeader({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
@@ -56,12 +56,20 @@ export function SiteHeader() {
 
         <div className="flex items-center sm:gap-2">
           <ThemeToggle />
-          <Button variant="ghost" size="sm" asChild className="px-1 text-sm sm:px-4">
-            <Link href="/login">登录</Link>
-          </Button>
-          <Button size="sm" asChild className="hidden h-10 px-5 text-sm sm:inline-flex">
-            <Link href="/register">免费注册</Link>
-          </Button>
+          {signedIn ? (
+            <Button asChild size="sm" className="px-1.5 sm:px-4">
+              <Link href="/workspace">工作区</Link>
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" asChild className="px-1 text-sm sm:px-4">
+                <Link href="/login">登录</Link>
+              </Button>
+              <Button size="sm" asChild className="hidden h-10 px-5 text-sm sm:inline-flex">
+                <Link href="/register">免费注册</Link>
+              </Button>
+            </>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -91,11 +99,11 @@ export function SiteHeader() {
               </Link>
             ))}
             <Link
-              href="/register"
+              href={signedIn ? "/student/profile" : "/register"}
               onClick={() => setOpen(false)}
               className="rounded-md px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              免费注册
+              {signedIn ? "个人资料" : "免费注册"}
             </Link>
           </nav>
         </div>

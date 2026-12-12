@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClipboardCheck, FileCheck2 } from "lucide-react";
@@ -85,6 +86,11 @@ export default async function CoachSubmissionsPage({ searchParams }: PageProps) 
     class: classId,
     q: q || undefined,
   };
+  if ("data" in loaded && page > 1 && loaded.data.rows.length === 0) {
+    const last = Math.max(1, Math.ceil(loaded.data.total / PAGE_SIZE));
+    if (last < page)
+      redirect(`/coach/submissions${buildQueryString({ ...filterQuery, page: last })}`);
+  }
   const hasFilter = Boolean(
     assignmentId || classId || q || statusParam === "all" || status !== "pending_review",
   );
@@ -102,12 +108,14 @@ export default async function CoachSubmissionsPage({ searchParams }: PageProps) 
               unreadCount={notifications.unreadCount}
               error={notifications.error}
             />
-            <Button variant="outline" asChild>
-              <Link href={`/coach/assignments?org=${orgId}`}>
-                <ClipboardCheck className="size-4" />
-                训练任务
-              </Link>
-            </Button>
+            {ctx.canManage && (
+              <Button variant="outline" asChild>
+                <Link href={`/coach/assignments?org=${orgId}`}>
+                  <ClipboardCheck className="size-4" />
+                  训练任务
+                </Link>
+              </Button>
+            )}
           </div>
         }
       />
@@ -123,11 +131,15 @@ export default async function CoachSubmissionsPage({ searchParams }: PageProps) 
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="待审核提交" value={loaded.data.stats.pending} hint="全机构待审数量" />
+            <StatCard
+              label="待审核提交"
+              value={loaded.data.stats.pending}
+              hint="权限范围内的待审提交"
+            />
             <StatCard
               label="今日已审"
               value={loaded.data.stats.reviewedToday}
-              hint="我的审核记录（Asia/Shanghai）"
+              hint="我的审核记录（北京时间）"
             />
             <StatCard
               label="我的审核通过率"
@@ -168,7 +180,7 @@ export default async function CoachSubmissionsPage({ searchParams }: PageProps) 
                   </Button>
                 ) : (
                   <Button variant="outline" asChild>
-                    <Link href={`/coach/assignments?org=${orgId}`}>查看训练任务</Link>
+                    <Link href={`/coach/submissions?org=${orgId}&status=all`}>查看全部提交</Link>
                   </Button>
                 )
               }

@@ -1,4 +1,5 @@
 "use client";
+import { submitDraft } from "@/lib/submit-form";
 
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -67,7 +68,7 @@ export function ReviewQueue({
           <TableHead>自报结果</TableHead>
           <TableHead className="min-w-36">提交时间</TableHead>
           <TableHead>状态</TableHead>
-          <TableHead className="text-right">操作</TableHead>
+          <TableHead className="sticky right-0 bg-card text-right">操作</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -77,7 +78,7 @@ export function ReviewQueue({
               <TableCell className="font-medium">{row.studentName}</TableCell>
               <TableCell>
                 <Link
-                  href={`/coach/assignments/${row.submission.assignment_id}`}
+                  href={`/coach/assignments/${row.submission.assignment_id}?org=${row.submission.org_id}`}
                   className="line-clamp-2 text-sm transition-colors hover:text-primary"
                 >
                   {row.assignmentTitle}
@@ -114,7 +115,7 @@ export function ReviewQueue({
                   {SUBMISSION_STATUS_LABELS[row.submission.status]}
                 </Badge>
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell className="sticky right-0 bg-card text-right">
                 <ReviewDialog row={row} canReview={canReview} />
               </TableCell>
             </TableRow>
@@ -205,7 +206,7 @@ function ReviewDialog({ row, canReview }: { row: SubmissionQueueItem; canReview:
 
         {pendingReview ? (
           canReview ? (
-            <form action={formAction} className="space-y-3">
+            <form action={formAction} onSubmit={submitDraft(formAction)} className="space-y-3">
               <input type="hidden" name="submissionId" value={row.submission.id} />
               <input type="hidden" name="assignment_id" value={row.submission.assignment_id} />
               {state.status === "error" ? (
@@ -222,9 +223,13 @@ function ReviewDialog({ row, canReview }: { row: SubmissionQueueItem; canReview:
                 <select
                   id={`decision-${row.submission.id}`}
                   name="decision"
-                  defaultValue="verified_accepted"
+                  defaultValue=""
+                  required
                   className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
+                  <option value="" disabled>
+                    核对凭证后选择结论
+                  </option>
                   {REVIEW_DECISIONS.map((decision) => (
                     <option key={decision} value={decision}>
                       {REVIEW_DECISION_LABELS[decision]}

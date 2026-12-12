@@ -66,7 +66,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
           忘记密码？
         </Link>
         <Link
-          href="/register"
+          href={`/register?next=${encodeURIComponent(nextPath)}`}
           className="text-muted-foreground transition-colors hover:text-foreground"
         >
           没有账号？注册

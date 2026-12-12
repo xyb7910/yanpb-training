@@ -6,33 +6,40 @@ import { Alert, Button, FormField, Input, Spinner } from "@yanpb/ui";
 import { IDLE_ACTION_STATE } from "@/lib/action-result";
 import { registerAction } from "@/features/auth/actions";
 
-export function RegisterForm() {
+export function RegisterForm({ nextPath }: { nextPath: string }) {
   const [state, formAction, isPending] = useActionState(registerAction, IDLE_ACTION_STATE);
   const fieldErrors = state.status === "error" ? state.fieldErrors : undefined;
 
+  if (state.status === "error" && fieldErrors?.createdAccount)
+    return (
+      <div className="space-y-3">
+        <Alert variant="warning" title="账号已创建">
+          {state.message}
+        </Alert>
+        <Button asChild>
+          <Link href="/student/home#join">重新输入邀请码</Link>
+        </Button>
+      </div>
+    );
+  if (state.status === "success")
+    return (
+      <div className="space-y-4">
+        <Alert variant="success" title="请验证邮箱">
+          {state.message}
+        </Alert>
+        <Button asChild className="w-full">
+          <Link href={`/login?next=${encodeURIComponent(nextPath)}`}>验证后登录</Link>
+        </Button>
+      </div>
+    );
   return (
     <form action={formAction} className="space-y-4" noValidate>
+      <input type="hidden" name="next" value={nextPath} />
       {state.status === "error" ? (
         <Alert variant="error" title="请检查注册信息">
           {state.message}
-          {fieldErrors?.inviteCode && (
-            <Link href="/student/home" className="block underline">
-              前往训练中心重新兑换
-            </Link>
-          )}
         </Alert>
       ) : null}
-      {state.status === "success" ? (
-        <div className="space-y-2">
-          <Alert variant="success" title="注册成功">
-            {state.message}
-          </Alert>
-          <Button asChild className="w-full" variant="outline">
-            <Link href="/student/home">进入训练中心</Link>
-          </Button>
-        </div>
-      ) : null}
-
       <FormField
         label="昵称"
         htmlFor="register-display-name"
@@ -120,7 +127,10 @@ export function RegisterForm() {
 
       <p className="text-center text-xs text-muted-foreground">
         已有账号？
-        <Link href="/login" className="ml-1 text-primary hover:underline">
+        <Link
+          href={`/login?next=${encodeURIComponent(nextPath)}`}
+          className="ml-1 text-primary hover:underline"
+        >
           直接登录
         </Link>
       </p>

@@ -161,7 +161,7 @@ export default async function CoachAssignmentsPage({ searchParams }: PageProps) 
                     <TableRow key={row.assignment.id}>
                       <TableCell>
                         <Link
-                          href={`/coach/assignments/${row.assignment.id}`}
+                          href={`/coach/${row.assignment.assignment_type === "contest" ? "contests" : "assignments"}/${row.assignment.id}?org=${orgId}`}
                           className="font-medium transition-colors hover:text-primary"
                         >
                           {row.assignment.title}
@@ -207,7 +207,11 @@ export default async function CoachAssignmentsPage({ searchParams }: PageProps) 
                       </TableCell>
                       <TableCell className="text-right">
                         <Button variant="outline" size="sm" asChild>
-                          <Link href={`/coach/assignments/${row.assignment.id}`}>查看</Link>
+                          <Link
+                            href={`/coach/${row.assignment.assignment_type === "contest" ? "contests" : "assignments"}/${row.assignment.id}?org=${orgId}`}
+                          >
+                            查看
+                          </Link>
                         </Button>
                       </TableCell>
                     </TableRow>

@@ -62,7 +62,9 @@ export default async function StudentSubmissionsPage({ searchParams }: PageProps
   const { user } = await requireUser();
   const [result, taskBrief] = await Promise.all([
     getMySubmissions(user.id, { status, taskId, page }),
-    taskId ? getMyAssignmentBrief(user.id, taskId) : Promise.resolve({ recipient: null, assignment: null }),
+    taskId
+      ? getMyAssignmentBrief(user.id, taskId)
+      : Promise.resolve({ recipient: null, assignment: null }),
   ]);
   const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
 
@@ -150,14 +152,21 @@ export default async function StudentSubmissionsPage({ searchParams }: PageProps
                     <div className="space-y-0.5">
                       <p className="font-medium">{item?.title_snapshot ?? "题目已删除"}</p>
                       <p className="text-xs text-muted-foreground">
-                        {item ? `${platformLabel(item.platform_key_snapshot)} · ${item.external_id_snapshot}` : "—"}
-                        {submission.submission_external_id ? ` · 提交编号 ${submission.submission_external_id}` : ""}
+                        {item
+                          ? `${platformLabel(item.platform_key_snapshot)} · ${item.external_id_snapshot}`
+                          : "—"}
+                        {submission.submission_external_id
+                          ? ` · 提交编号 ${submission.submission_external_id}`
+                          : ""}
                       </p>
                     </div>
                   </TableCell>
                   <TableCell>
                     {assignment ? (
-                      <Link href={`/student/tasks/${assignment.id}`} className="text-primary hover:underline">
+                      <Link
+                        href={`/student/tasks/${assignment.id}#problem-${submission.assignment_item_id}`}
+                        className="text-primary hover:underline"
+                      >
                         {assignment.title}
                       </Link>
                     ) : (
@@ -168,7 +177,9 @@ export default async function StudentSubmissionsPage({ searchParams }: PageProps
                     {formatDateTime(submission.submitted_at)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{selfReportedLabel(submission.self_reported_result)}</Badge>
+                    <Badge variant="outline">
+                      {selfReportedLabel(submission.self_reported_result)}
+                    </Badge>
                   </TableCell>
                   <TableCell>
                     <SubmissionStatusBadge status={submission.status} />

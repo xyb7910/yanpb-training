@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { rememberOrg } from "@/lib/auth/preference";
 import { requireUser } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import {
@@ -22,7 +23,7 @@ import { recoveryCodeSchema, resetPasswordSchema } from "@/features/auth/schemas
 
 /**
  * 登录：邮箱 + 密码。
- * 成功后跳回 `next`（仅允许站内相对路径），否则进入学生训练中心。
+ * 成功后跳回 `next`（仅允许站内相对路径），否则按角色进入工作区。
  */
 export async function loginAction(
   _prevState: ActionState,
@@ -79,16 +80,18 @@ export async function registerAction(
   }
 
   if (inviteCode) {
-    const { error: inviteError } = await supabase.rpc("redeem_invite", { p_code: inviteCode });
+    const { data: joined, error: inviteError } = await supabase.rpc("redeem_invite", {
+      p_code: inviteCode,
+    });
     if (inviteError) {
       return actionError(`账号已创建，但邀请码兑换失败：${mapAuthError(inviteError)}`, {
-        inviteCode: ["邀请码可能已过期、超过使用次数或输入有误"],
+        createdAccount: ["请在训练中心重新输入邀请码"],
       });
     }
-    return actionSuccess("注册成功，邀请码已兑换，你已加入对应机构。");
+    if (joined) await rememberOrg(data.session.user.id, joined);
   }
 
-  return actionSuccess("注册成功。你可以创建自己的机构，或联系教练获取邀请码加入已有机构。");
+  redirect(safeNextPath(String(formData.get("next") ?? "")));
 }
 
 /** 忘记密码：发送密码重置邮件，回跳地址固定为 /reset-password。 */
@@ -155,15 +158,16 @@ export async function exchangeRecoveryCodeAction(rawCode: string): Promise<Actio
 }
 
 export async function redeemInvite(_prev: ActionState, form: FormData): Promise<ActionState> {
-  await requireUser();
+  const { user } = await requireUser();
   const code = z.string().trim().min(1).max(64).safeParse(form.get("code"));
   if (!code.success) return actionError("请填写有效的邀请码。");
   const supabase = await createServerClient();
-  const { error } = await supabase.rpc("redeem_invite", { p_code: code.data });
+  const { data: joined, error } = await supabase.rpc("redeem_invite", { p_code: code.data });
   if (error)
     return actionError(
       error.code === "22023" ? "邀请码无效或已过期，请向教练索取新码。" : mapAuthError(error),
     );
+  if (joined) await rememberOrg(user.id, joined);
   revalidatePath("/student", "layout");
   return actionSuccess("已加入。你可以在机构菜单中查看成员身份。");
 }

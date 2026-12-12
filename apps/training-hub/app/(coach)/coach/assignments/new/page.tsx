@@ -39,7 +39,8 @@ export default async function NewAssignmentPage({ searchParams }: PageProps) {
   }
 
   const orgId = ctx.membership.orgId;
-  const loaded = await loadAssignmentFormOptions(orgId);
+  const requested = readSearchParam(sp, "version");
+  const loaded = await loadAssignmentFormOptions(orgId, requested);
   // 同一份表单实例的幂等键：提交重试时 RPC 依据 audit_logs 去重，避免重复创建任务。
   const idempotencyKey = crypto.randomUUID();
 
@@ -47,7 +48,7 @@ export default async function NewAssignmentPage({ searchParams }: PageProps) {
     <div className="space-y-5">
       <PageHeader
         title="新建训练任务"
-        description="选择题单版本与发布对象，创建后可继续组题、发布与跟踪完成率。"
+        description="选择已发布的题单版本，指定班级或学生，再保存草稿或直接发布。"
         breadcrumb={[
           { label: "教练工作台" },
           { label: "训练任务", href: `/coach/assignments?org=${orgId}` },
@@ -72,30 +73,47 @@ export default async function NewAssignmentPage({ searchParams }: PageProps) {
         />
       ) : (
         <>
-          {loaded.data.classes.length === 0 ? (
-            <Alert variant="warning" title="当前机构还没有班级">
-              你可以在「机构管理 →
-              班级」创建班级并加入学生后再发布任务；也可以直接指定学生（若可管理班级为空则无法选人）。
+          {!loaded.data.classes.length && (
+            <Alert variant="warning" title="先准备接收任务的班级">
+              <Link className="underline" href={`/org/${ctx.membership.slug}/classes`}>
+                前往班级管理
+              </Link>
+              ，创建班级并加入学生后再分发。
             </Alert>
-          ) : null}
-          <AssignmentForm
-            orgId={orgId}
-            idempotencyKey={idempotencyKey}
-            classes={loaded.data.classes.map(({ classRow }) => ({
-              id: classRow.id,
-              name: classRow.name,
-              term: classRow.term,
-            }))}
-            students={loaded.data.students}
-            sourceVersions={loaded.data.sourceVersions.map((version) => ({
-              versionId: version.versionId,
-              setTitle: version.setTitle,
-              versionNo: version.versionNo,
-              titleSnapshot: version.titleSnapshot,
-              publishedAt: version.publishedAt,
-              itemCount: version.itemCount,
-            }))}
-          />
+          )}
+          {!loaded.data.sourceVersions.length && (
+            <Alert variant="info" title="还没有可分发的题单">
+              <Link className="underline" href="/coach/training-sets">
+                前往题单管理
+              </Link>
+              ，添加题目并发布版本后点击「分发此版本」。
+            </Alert>
+          )}
+          {requested && !loaded.data.sourceVersions.some((v) => v.versionId === requested) && (
+            <Alert variant="warning">所选版本不可用，请重新选择本机构的已发布版本。</Alert>
+          )}
+          {loaded.data.classes.length > 0 && loaded.data.sourceVersions.length > 0 && (
+            <AssignmentForm
+              key={orgId + ":" + requested}
+              initialVersionId={requested}
+              orgId={orgId}
+              idempotencyKey={idempotencyKey}
+              classes={loaded.data.classes.map(({ classRow }) => ({
+                id: classRow.id,
+                name: classRow.name,
+                term: classRow.term,
+              }))}
+              students={loaded.data.students}
+              sourceVersions={loaded.data.sourceVersions.map((version) => ({
+                versionId: version.versionId,
+                setTitle: version.setTitle,
+                versionNo: version.versionNo,
+                titleSnapshot: version.titleSnapshot,
+                publishedAt: version.publishedAt,
+                itemCount: version.itemCount,
+              }))}
+            />
+          )}
         </>
       )}
     </div>

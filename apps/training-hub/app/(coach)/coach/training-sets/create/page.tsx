@@ -45,7 +45,7 @@ export default async function CreateTrainingSetPage() {
             <CardDescription>后续可在编辑器中随时修改标题、描述与可见性。</CardDescription>
           </CardHeader>
           <CardContent>
-            <TrainingSetForm />
+            <TrainingSetForm key={workspace.org.id} orgId={workspace.org.id} />
           </CardContent>
         </Card>
 

@@ -1,8 +1,10 @@
+import { getSession } from "@/lib/auth/session";
 import Link from "next/link";
 import { ArrowRight, LibraryBig } from "lucide-react";
 import { Button } from "@yanpb/ui";
 
-export function Hero() {
+export async function Hero() {
+  const session = await getSession();
   return (
     <section className="summit relative isolate overflow-hidden">
       <div className="page-container">
@@ -18,8 +20,8 @@ export function Hero() {
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button asChild size="lg" className="h-12 gap-3 px-5 font-semibold sm:px-7">
-            <Link href="/register">
-              免费开始 <ArrowRight />
+            <Link href={session ? "/workspace" : "/register"}>
+              {session ? "进入工作区" : "免费开始"} <ArrowRight />
             </Link>
           </Button>
           <Button

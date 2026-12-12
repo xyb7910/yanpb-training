@@ -1,4 +1,5 @@
 "use client";
+import { submitDraft } from "@/lib/submit-form";
 
 import Link from "next/link";
 import { useActionState } from "react";
@@ -11,12 +12,13 @@ const selectClassName =
   "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Create a training set: inserts the set and its initial draft version (version_no = 1). */
-export function TrainingSetForm() {
+export function TrainingSetForm({ orgId }: { orgId: string }) {
   const [state, formAction, pending] = useActionState(createTrainingSetAction, IDLE_ACTION_STATE);
   const fieldErrors = state.status === "error" ? state.fieldErrors : undefined;
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={submitDraft(formAction)} className="space-y-5">
+      <input type="hidden" name="orgId" value={orgId} />
       {state.status === "error" ? (
         <Alert variant="error" title="创建失败">
           {state.message}

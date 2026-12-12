@@ -12,7 +12,7 @@ import { createServerClient } from "@/lib/supabase/server";
  * areas need the same "which organization am I acting as coach in" resolution.
  *
  * The `/coach` URLs intentionally carry no org slug, so the active organization is
- * derived from the caller's memberships: the first organization in which the user
+ * derived from the caller's memberships: the preferred eligible organization in which the user
  * holds a manager role (owner/admin/coach). Everything else is server-side RLS
  * guarded, and every query still pins `org_id` explicitly.
  */
@@ -28,8 +28,10 @@ export const getCoachWorkspace = cache(async (): Promise<CoachWorkspace | null> 
   const session = await requireUser();
   const memberships = await getMyMemberships();
 
-  const manager = memberships.find((membership) => isOrgManager(membership.role));
-  if (!manager) return null;
+  const manager = memberships.find(
+    (membership) => isOrgManager(membership.role) || membership.role === "assistant",
+  );
+  if (!manager || !isOrgManager(manager.role)) return null;
 
   const supabase = await createServerClient();
   const { data: org } = await supabase

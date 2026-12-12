@@ -1,4 +1,5 @@
 "use client";
+import { submitDraft } from "@/lib/submit-form";
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
@@ -43,15 +44,26 @@ function CheckboxRow({
   value,
   label,
   hint,
+  checked,
+  onChange,
 }: {
-  name: string;
+  checked: boolean;
+  onChange: () => void;
+  name?: string;
   value: string;
   label: string;
   hint?: string;
 }) {
   return (
     <label className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60">
-      <input type="checkbox" name={name} value={value} className="mt-0.5 size-4 accent-primary" />
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        name={name}
+        value={value}
+        className="mt-0.5 size-4 accent-primary"
+      />
       <span className="min-w-0">
         <span className="block truncate">{label}</span>
         {hint ? <span className="block text-xs text-muted-foreground">{hint}</span> : null}
@@ -66,12 +78,14 @@ function CheckboxRow({
  */
 export function AssignmentForm({
   orgId,
+  initialVersionId,
   classes,
   students,
   sourceVersions,
   idempotencyKey,
 }: {
   orgId: string;
+  initialVersionId?: string;
   classes: AssignmentFormClass[];
   students: AssignmentFormStudent[];
   sourceVersions: AssignmentFormVersion[];
@@ -80,13 +94,20 @@ export function AssignmentForm({
 }) {
   const [state, formAction, isPending] = useActionState(createAssignmentAction, IDLE_ACTION_STATE);
   const [allowLate, setAllowLate] = useState(true);
-  const [sourceVersionId, setSourceVersionId] = useState("");
+  const initial = sourceVersions.find((v) => v.versionId === initialVersionId);
+  const [sourceVersionId, setSourceVersionId] = useState(initial?.versionId ?? "");
+  const [title, setTitle] = useState(initial?.titleSnapshot.slice(0, 120) ?? "");
+  const [classIds, setClasses] = useState<string[]>([]);
+  const [studentIds, setStudents] = useState<string[]>([]);
+  const toggle = (ids: string[], id: string) =>
+    ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
+  const hasTargets = classIds.length + studentIds.length > 0;
   const [studentQuery, setStudentQuery] = useState("");
 
   const selectedVersion =
     sourceVersions.find((version) => version.versionId === sourceVersionId) ?? null;
   const fieldErrors = state.status === "error" ? state.fieldErrors : undefined;
-  const hasSourceVersions = sourceVersions.length > 0;
+
   const filteredStudents = studentQuery.trim()
     ? students.filter((student) =>
         student.displayName.toLowerCase().includes(studentQuery.trim().toLowerCase()),
@@ -94,7 +115,7 @@ export function AssignmentForm({
     : students;
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={submitDraft(formAction)} className="space-y-5">
       <input type="hidden" name="org_id" value={orgId} />
       <input type="hidden" name="idempotency_key" value={idempotencyKey} />
 
@@ -107,7 +128,15 @@ export function AssignmentForm({
       <Card>
         <CardHeader>
           <CardTitle>基本信息</CardTitle>
-          <CardDescription>任务标题与类型决定学生在任务中心的展示方式。</CardDescription>
+          <CardDescription>
+            需要计分或排名？
+            <Link
+              href={`/coach/contests/new?org=${orgId}&version=${sourceVersionId}`}
+              className="text-primary underline"
+            >
+              创建模拟赛
+            </Link>
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <FormField
@@ -120,6 +149,8 @@ export function AssignmentForm({
             <Input
               id="assignment-title"
               name="title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
               required
               maxLength={120}
               placeholder="例如：BFS 专项训练 · 第一周"
@@ -138,7 +169,7 @@ export function AssignmentForm({
               defaultValue="special_training"
               className={nativeSelectClass}
             >
-              {ASSIGNMENT_TYPES.map((type) => (
+              {ASSIGNMENT_TYPES.filter((t) => t !== "contest").map((type) => (
                 <option key={type} value={type}>
                   {ASSIGNMENT_TYPE_LABELS[type]} — {ASSIGNMENT_TYPE_DESCRIPTIONS[type]}
                 </option>
@@ -180,7 +211,12 @@ export function AssignmentForm({
               id="source-version"
               name="source_version_id"
               value={sourceVersionId}
-              onChange={(event) => setSourceVersionId(event.target.value)}
+              onChange={(event) => {
+                const next = sourceVersions.find((v) => v.versionId === event.target.value);
+                if (!title.trim() || title === selectedVersion?.titleSnapshot.slice(0, 120))
+                  setTitle(next?.titleSnapshot.slice(0, 120) ?? "");
+                setSourceVersionId(event.target.value);
+              }}
               required
               className={nativeSelectClass}
             >
@@ -210,7 +246,7 @@ export function AssignmentForm({
             </Alert>
           ) : (
             <Alert variant="warning" title="请选择题单版本">
-              数据库要求任务至少包含一道题目；当前迭代暂不提供在线组题，因此必须从已发布题单版本创建。
+              选择版本后会自动填入任务标题，你也可以自行修改。
             </Alert>
           )}
         </CardContent>
@@ -220,12 +256,12 @@ export function AssignmentForm({
         <CardHeader>
           <CardTitle>发布对象</CardTitle>
           <CardDescription>
-            同一学生命中多个班级时只会生成一条接收记录（数据库唯一约束去重），多个来源可追溯。
+            选择班级或指定学生，至少选一项。同一学生只会收到一次任务。
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 lg:grid-cols-2">
           <div className="space-y-2">
-            <FormField label="目标班级" required error={fieldErrors?.class_ids}>
+            <FormField label="目标班级" error={fieldErrors?.class_ids}>
               {classes.length === 0 ? (
                 <Alert variant="warning">当前机构还没有可管理的班级，无法按班级发布。</Alert>
               ) : (
@@ -233,6 +269,8 @@ export function AssignmentForm({
                   {classes.map((classRow) => (
                     <CheckboxRow
                       key={classRow.id}
+                      checked={classIds.includes(classRow.id)}
+                      onChange={() => setClasses((ids) => toggle(ids, classRow.id))}
                       name="class_ids"
                       value={classRow.id}
                       label={classRow.name}
@@ -256,6 +294,26 @@ export function AssignmentForm({
                 placeholder="搜索学生姓名"
                 aria-label="搜索学生姓名"
               />
+              {studentIds.map((id) => (
+                <input type="hidden" key={id} name="student_ids" value={id} />
+              ))}
+              {studentIds.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {students
+                    .filter((s) => studentIds.includes(s.id))
+                    .map((s) => (
+                      <button
+                        type="button"
+                        key={s.id}
+                        className="rounded-md bg-primary/10 px-2 py-1 text-xs text-primary"
+                        aria-label={`移除${s.displayName}`}
+                        onClick={() => setStudents((ids) => toggle(ids, s.id))}
+                      >
+                        {s.displayName} ×
+                      </button>
+                    ))}
+                </div>
+              )}
               {students.length === 0 ? (
                 <p className="text-xs text-muted-foreground">可管理班级中还没有学生。</p>
               ) : (
@@ -266,7 +324,8 @@ export function AssignmentForm({
                     filteredStudents.map((student) => (
                       <CheckboxRow
                         key={student.id}
-                        name="student_ids"
+                        checked={studentIds.includes(student.id)}
+                        onChange={() => setStudents((ids) => toggle(ids, student.id))}
                         value={student.id}
                         label={student.displayName}
                       />
@@ -320,6 +379,11 @@ export function AssignmentForm({
         </CardContent>
       </Card>
 
+      {state.status === "error" && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.message}，请修改后重试。
+        </p>
+      )}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Button variant="ghost" asChild>
           <Link href={`/coach/assignments?org=${orgId}`}>取消</Link>
@@ -327,14 +391,16 @@ export function AssignmentForm({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             <Info className="size-3.5" />
-            草稿可稍后发布
+            {hasTargets
+              ? `已选 ${classIds.length} 个班级，另指定 ${studentIds.length} 名学生`
+              : "请先选择班级或学生"}
           </span>
           <Button
             type="submit"
             name="submit_mode"
             value="draft"
             variant="outline"
-            disabled={isPending || !hasSourceVersions}
+            disabled={isPending || !selectedVersion || !hasTargets}
           >
             保存草稿
           </Button>
@@ -342,7 +408,7 @@ export function AssignmentForm({
             type="submit"
             name="submit_mode"
             value="publish"
-            disabled={isPending || !hasSourceVersions}
+            disabled={isPending || !selectedVersion || !hasTargets}
           >
             <ClipboardList className="size-4" />
             {isPending ? "创建中…" : "创建并发布"}

@@ -64,15 +64,21 @@ const AUTH_PAGE_PREFIXES = ["/login", "/register", "/forgot-password", "/reset-p
 
 /**
  * 登录后的跳转目标必须是站内相对路径，避免开放重定向。
- * 缺省进入学生训练中心（与 middleware 的登录后跳转保持一致）。
+ * 缺省按角色进入工作区（与 middleware 的登录后跳转保持一致）。
  */
 export function safeNextPath(next: string | null | undefined): string {
-  const fallback = "/student/home";
-  if (!next) return fallback;
+  const fallback = "/workspace";
+  if (
+    typeof next !== "string" ||
+    next.length > 300 ||
+    Array.from(next).some((c) => c.charCodeAt(0) < 32)
+  )
+    return fallback;
   const trimmed = next.trim();
   if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return fallback;
   if (trimmed.includes("\\")) return fallback;
-  if (AUTH_PAGE_PREFIXES.some((prefix) => trimmed === prefix || trimmed.startsWith(`${prefix}?`))) {
+  const path = new URL(trimmed, "https://local.invalid").pathname;
+  if (AUTH_PAGE_PREFIXES.some((prefix) => path === prefix || path.startsWith(prefix + "/"))) {
     return fallback;
   }
   return trimmed;
