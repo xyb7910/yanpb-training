@@ -7,17 +7,35 @@ import { isPostgrestError, toUserMessage } from "@/lib/errors";
 const AUTH_MESSAGE_RULES: ReadonlyArray<{ pattern: RegExp; message: string }> = [
   { pattern: /invalid login credentials/i, message: "邮箱或密码不正确" },
   { pattern: /email not confirmed/i, message: "邮箱尚未验证，请先查收确认邮件并完成验证" },
-  { pattern: /user already registered|already been registered|already exists/i, message: "该邮箱已注册，请直接登录" },
+  {
+    pattern: /user already registered|already been registered|already exists/i,
+    message: "该邮箱已注册，请直接登录",
+  },
   { pattern: /password should be at least/i, message: "密码长度不符合要求" },
   { pattern: /new password should be different/i, message: "新密码不能与旧密码相同" },
   { pattern: /unable to validate email address|invalid email address/i, message: "邮箱格式不正确" },
-  { pattern: /for security purposes|rate limit|too many requests/i, message: "操作过于频繁，请稍后再试" },
-  { pattern: /signups? not allowed|signup is disabled/i, message: "当前未开放注册，请联系平台管理员" },
-  { pattern: /token has expired or is invalid|invalid or has expired|otp_expired/i, message: "链接已失效或已过期，请重新申请" },
+  {
+    pattern: /for security purposes|rate limit|too many requests/i,
+    message: "操作过于频繁，请稍后再试",
+  },
+  {
+    pattern: /signups? not allowed|signup is disabled/i,
+    message: "当前未开放注册，请联系平台管理员",
+  },
+  {
+    pattern: /token has expired or is invalid|invalid or has expired|otp_expired/i,
+    message: "链接已失效或已过期，请重新申请",
+  },
   { pattern: /auth session missing/i, message: "登录状态已失效，请重新登录" },
   { pattern: /user not found/i, message: "账号不存在或已被注销" },
-  { pattern: /redirect.*not allowed|invalid redirect/i, message: "回调地址未在平台配置，请联系管理员" },
-  { pattern: /email.*(sending|sent).*failed|smtp/i, message: "邮件发送失败，请联系平台管理员检查邮件服务配置" },
+  {
+    pattern: /redirect.*not allowed|invalid redirect/i,
+    message: "回调地址未在平台配置，请联系管理员",
+  },
+  {
+    pattern: /email.*(sending|sent).*failed|smtp/i,
+    message: "邮件发送失败，请联系平台管理员检查邮件服务配置",
+  },
 ];
 
 const GENERIC_AUTH_ERROR = "操作失败，请稍后重试。如持续失败，请联系平台管理员。";
@@ -61,5 +79,4 @@ export function safeNextPath(next: string | null | undefined): string {
 }
 
 /** 配置缺失时的统一提示文案。 */
-export const SUPABASE_NOT_CONFIGURED_MESSAGE =
-  "平台尚未配置 Supabase 连接。请复制 apps/training-hub/.env.example 为 .env.local，填写 NEXT_PUBLIC_SUPABASE_URL 与 NEXT_PUBLIC_SUPABASE_ANON_KEY 后重启开发服务器。";
+export const SUPABASE_NOT_CONFIGURED_MESSAGE = "账号服务暂时不可用，请稍后重试或联系机构管理员。";

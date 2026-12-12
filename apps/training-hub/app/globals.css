@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "../../../packages/ui/src";
 
 /*
  * Yanpb Training Hub — design tokens
@@ -44,13 +45,13 @@
 
 :root {
   --radius: 0.75rem;
-  --background: #f3f6fb;
+  --background: #f6f8fb;
   --foreground: #0b1929;
   --card: #ffffff;
   --card-foreground: #0b1929;
   --popover: #ffffff;
   --popover-foreground: #0b1929;
-  --primary: #0369a1;
+  --primary: #006b83;
   --primary-foreground: #f8fafc;
   --secondary: #e6edf7;
   --secondary-foreground: #14304d;
@@ -76,7 +77,7 @@
   --card-foreground: #e8f0ff;
   --popover: #101b2c;
   --popover-foreground: #e8f0ff;
-  --primary: #38bdf8;
+  --primary: #55dfdc;
   --primary-foreground: #04121f;
   --secondary: #16243a;
   --secondary-foreground: #dbe8ff;
@@ -92,7 +93,7 @@
   --warning-foreground: #221a04;
   --border: #1d2c46;
   --input: #24344f;
-  --ring: #38bdf8;
+  --ring: #55dfdc;
 }
 
 @layer base {
@@ -142,7 +143,7 @@
   .page-container {
     margin-inline: auto;
     width: 100%;
-    max-width: 90rem;
+    max-width: 80rem;
     padding-inline: 1rem;
   }
   @media (min-width: 640px) {
@@ -164,13 +165,22 @@
 
   .bg-grid {
     background-image:
-      linear-gradient(to right, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklab, var(--border) 55%, transparent) 1px, transparent 1px);
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--border) 55%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--border) 55%, transparent) 1px,
+        transparent 1px
+      );
     background-size: 48px 48px;
   }
 
   .glow-primary {
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--primary) 25%, transparent),
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--primary) 25%, transparent),
       0 18px 60px -24px color-mix(in oklab, var(--primary) 55%, transparent);
   }
 
@@ -190,5 +200,51 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Shared high-contrast illustration surface in both themes. */
+.training-stage {
+  --sky: #08182f;
+  --ice: #eefaff;
+  --mist: #b6cae1;
+  --signal: #62f3d1;
+  --beam: #38c6ff;
+  --depth: #1262ba;
+  color: var(--ice);
+  background: radial-gradient(ellipse 46% 85% at 75% 50%, #113d65, transparent), var(--sky);
+}
+.training-stage h1 span,
+.training-stage .kicker {
+  color: var(--signal);
+}
+.training-stage p {
+  color: var(--mist);
+}
+.training-stage .start {
+  background: var(--signal);
+  color: var(--sky);
+}
+.training-stage .browse {
+  border-color: #55728e;
+  color: var(--ice);
+}
+.training-stage .browse:hover {
+  background: #ffffff14;
+}
+.training-stage :focus-visible {
+  outline-color: var(--ice);
+}
+@media (pointer: coarse) {
+  :where(
+    button,
+    a.inline-flex,
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    select
+  ) {
+    min-height: 44px;
+  }
+  :where(input, textarea, select):focus {
+    font-size: max(16px, 1em);
   }
 }

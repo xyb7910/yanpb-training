@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
@@ -11,22 +11,31 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 const NAV_LINKS = [
   { href: "/marketplace", label: "题单市场" },
   { href: "/pricing", label: "定价" },
-  { href: "/#capabilities", label: "产品能力" },
+  { href: "/#capabilities", label: "工作台" },
 ] as const;
 
 /** 公共站顶部导航（品牌 + 导航 + 主题切换 + 登录/注册）。 */
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur">
-      <div className="page-container flex h-16 items-center justify-between gap-4">
+    <header
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
+      className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur"
+    >
+      <div className="page-container flex h-16 items-center justify-between gap-1">
         <Brand />
 
         <nav aria-label="主导航" className="hidden items-center gap-1 md:flex">
           {NAV_LINKS.map((link) => {
-            const active = link.href === pathname;
+            const active = link.href === pathname || pathname.startsWith(`${link.href}/`);
             return (
               <Link
                 key={link.href}
@@ -44,13 +53,13 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center sm:gap-2">
           <ThemeToggle />
-          <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
+          <Button variant="ghost" size="sm" asChild className="px-2">
             <Link href="/login">登录</Link>
           </Button>
-          <Button size="sm" asChild>
-            <Link href="/register">免费注册</Link>
+          <Button size="sm" asChild className="hidden sm:inline-flex">
+            <Link href="/register">注册</Link>
           </Button>
           <Button
             type="button"
@@ -58,6 +67,7 @@ export function SiteHeader() {
             size="icon"
             className="md:hidden"
             aria-label={open ? "关闭导航菜单" : "打开导航菜单"}
+            ref={trigger}
             aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
           >
@@ -74,17 +84,17 @@ export function SiteHeader() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="rounded-md px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 {link.label}
               </Link>
             ))}
             <Link
-              href="/login"
+              href="/register"
               onClick={() => setOpen(false)}
-              className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="rounded-md px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              登录
+              免费注册
             </Link>
           </nav>
         </div>

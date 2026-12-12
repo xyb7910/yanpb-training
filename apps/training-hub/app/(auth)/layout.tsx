@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Alert } from "@yanpb/ui";
+import { ProductPreview } from "@/components/marketing/product-preview";
 import { Brand } from "@/components/shell/brand";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { hasSupabaseEnv } from "@/lib/env";
@@ -17,16 +18,6 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid opacity-50" />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-40 left-1/2 h-96 w-[46rem] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-48 right-0 h-80 w-[32rem] rounded-full bg-accent/10 blur-3xl"
-      />
-
       <header className="relative">
         <div className="page-container flex h-16 items-center justify-between">
           <Brand />
@@ -48,10 +39,17 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
       </header>
 
-      <main className="relative flex flex-1 items-center justify-center px-4 py-10">
+      <main className="page-container grid flex-1 items-center justify-items-center gap-6 py-8 lg:grid-cols-2">
+        <aside className="training-stage hidden w-full max-w-lg overflow-hidden rounded-2xl p-8 lg:block">
+          <ProductPreview />
+          <h2 className="mt-4 text-2xl font-semibold">信息学竞赛训练平台</h2>
+          <p className="mt-3 text-sm leading-6">
+            教练可以组题、分发和审核。学生使用邀请码加入班级后，就能领取任务并登记 OJ 提交。
+          </p>
+        </aside>
         <div className="w-full max-w-md space-y-4">
           {!configured ? (
-            <Alert variant="warning" title="平台尚未连接数据库">
+            <Alert variant="warning" title="暂时无法连接">
               {SUPABASE_NOT_CONFIGURED_MESSAGE}
             </Alert>
           ) : null}

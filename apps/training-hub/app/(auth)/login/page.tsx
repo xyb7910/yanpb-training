@@ -17,11 +17,7 @@ export default async function LoginPage({
   const params = await searchParams;
 
   return (
-    <AuthCard
-      title="登录 Yanpb Training Hub"
-      description="使用邮箱与密码登录，继续管理班级、题单与训练任务。"
-      footer={<AuthBackLinks />}
-    >
+    <AuthCard title="欢迎回来" description="登录后继续你的训练。" footer={<AuthBackLinks />}>
       {params.reset === "success" ? (
         <Alert variant="success" title="密码已更新">
           请使用新密码登录。

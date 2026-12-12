@@ -1,110 +1,121 @@
-import { Badge, Card } from "@yanpb/ui";
-
-function Bar({ className }: { className?: string }) {
-  return <div className={`rounded bg-muted-foreground/20 ${className ?? "h-2 w-full"}`} aria-hidden />;
-}
-
-/**
- * 落地页的产品界面示意图。
- * 纯 CSS 结构，不使用任何数据库数据或统计数字，避免伪造真实内容。
- */
+/** A graph on three isometric planes. No sample student or institution data. */
 export function ProductPreview() {
+  const nodes = [
+    [148, 174],
+    [244, 121],
+    [328, 163],
+    [435, 149],
+    [373, 223],
+    [250, 227],
+    [322, 267],
+  ];
   return (
-    <div className="relative">
-      <div
-        aria-hidden
-        className="absolute -inset-4 rounded-3xl bg-gradient-to-br from-primary/20 via-transparent to-accent/20 blur-2xl"
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 600 470"
+      className="mx-auto w-full max-w-[38rem] overflow-visible"
+    >
+      <defs>
+        <pattern id="lattice" width="96" height="52" patternUnits="userSpaceOnUse">
+          <path
+            d="M0 0 96 52M96 0 0 52"
+            fill="none"
+            stroke="var(--beam)"
+            strokeOpacity=".27"
+            strokeWidth=".75"
+          />
+          <circle cx="48" cy="26" r="1.6" fill="var(--beam)" />
+        </pattern>
+        <linearGradient id="plate" x2=".85" y2="1">
+          <stop stopColor="var(--beam)" stopOpacity=".65" />
+          <stop offset=".5" stopColor="var(--depth)" stopOpacity=".95" />
+          <stop offset="1" stopColor="var(--sky)" stopOpacity=".85" />
+        </linearGradient>
+        <linearGradient id="rim">
+          <stop stopColor="var(--beam)" />
+          <stop offset=".48" stopColor="var(--ice)" />
+          <stop offset=".55" stopColor="var(--beam)" />
+          <stop offset="1" stopColor="var(--signal)" />
+        </linearGradient>
+        <filter id="halo" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="7" />
+        </filter>
+        <path
+          id="plane"
+          d="M83 172 284 63Q300 54 316 63L517 172Q533 181 517 190L316 299Q300 308 284 299L83 190Q67 181 83 172Z"
+        />
+        <path id="route" d="M148 174 244 121 328 163 435 149 373 223 322 267" />
+      </defs>
+      <g fill="none" stroke="var(--beam)" strokeWidth="1" opacity=".38">
+        {Array.from({ length: 9 }, (_, i) => (
+          <path
+            key={i}
+            d="M-8 48 608 382 M608 48 -8 382"
+            transform={`translate(0 ${i * 44 - 145})`}
+            strokeDasharray="3 6"
+          />
+        ))}
+      </g>
+      {[118, 59, 0].map((dy, i) => (
+        <g transform={`translate(0 ${dy})`} key={dy} opacity={0.56 + i * 0.22}>
+          <use
+            href="#plane"
+            transform="translate(0 11)"
+            fill="var(--depth)"
+            stroke="var(--beam)"
+            strokeWidth="2"
+          />
+          <use href="#plane" fill="url(#plate)" stroke="url(#rim)" strokeWidth="2" />
+          <use href="#plane" fill="url(#lattice)" />
+        </g>
+      ))}
+      <path
+        d="M148 174 250 227 328 163 373 223 250 227 322 267M244 121 250 227"
+        stroke="var(--ice)"
+        strokeWidth="2"
+        opacity=".65"
+        fill="none"
       />
-      <Card className="relative overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-4 py-2.5">
-          <span className="size-2.5 rounded-full bg-destructive/60" aria-hidden />
-          <span className="size-2.5 rounded-full bg-warning/60" aria-hidden />
-          <span className="size-2.5 rounded-full bg-success/60" aria-hidden />
-          <span className="ml-2 text-xs text-muted-foreground">教练工作台 · 题单编辑器</span>
-          <Badge variant="success" className="ml-auto">
-            草稿自动保存
-          </Badge>
-        </div>
-
-        <div className="grid gap-px bg-border sm:grid-cols-[1.1fr_1.5fr_1fr]">
-          <div className="space-y-2.5 bg-card p-3.5">
-            <p className="text-xs font-medium text-muted-foreground">统一题库</p>
-            <div className="flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5">
-              <span className="size-3 rounded-sm border border-border" aria-hidden />
-              <span className="text-[11px] text-muted-foreground">平台 / 编号 / 标题</span>
-            </div>
-            {[0, 1, 2].map((index) => (
-              <div key={index} className="space-y-1.5 rounded-md border border-border/70 bg-muted/20 p-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">OJ</span>
-                  <Bar className="h-1.5 w-14" />
-                </div>
-                <Bar className="h-2 w-4/5" />
-                <Bar className="h-1.5 w-1/2" />
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-2.5 bg-card p-3.5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-muted-foreground">题单分组与题目</p>
-              <span className="text-[10px] text-muted-foreground">拖拽排序</span>
-            </div>
-            <div className="space-y-1.5 rounded-md border border-border/70 p-2">
-              <div className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-primary" aria-hidden />
-                <span className="text-[11px] text-foreground">基础训练</span>
-              </div>
-              {[0, 1].map((index) => (
-                <div key={index} className="flex items-center gap-2 rounded bg-muted/30 px-2 py-1.5">
-                  <Bar className="h-1.5 w-8" />
-                  <Bar className="h-1.5 flex-1" />
-                  <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">必做</span>
-                </div>
-              ))}
-            </div>
-            <div className="space-y-1.5 rounded-md border border-border/70 p-2">
-              <div className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-accent" aria-hidden />
-                <span className="text-[11px] text-foreground">提高训练</span>
-              </div>
-              {[0, 1].map((index) => (
-                <div key={index} className="flex items-center gap-2 rounded bg-muted/30 px-2 py-1.5">
-                  <Bar className="h-1.5 w-8" />
-                  <Bar className="h-1.5 flex-1" />
-                  <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">选做</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2.5 bg-card p-3.5">
-            <p className="text-xs font-medium text-muted-foreground">题单属性</p>
-            <div className="space-y-1.5">
-              <p className="text-[10px] text-muted-foreground">可见性</p>
-              <div className="rounded-md border border-border bg-background px-2 py-1.5 text-[11px] text-foreground">机构内共享</div>
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-[10px] text-muted-foreground">版本</p>
-              <div className="rounded-md border border-border bg-background px-2 py-1.5 text-[11px] text-foreground">
-                历史版本不可修改
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-[10px] text-muted-foreground">发布对象</p>
-              <div className="flex flex-wrap gap-1">
-                <Badge variant="outline">班级 A</Badge>
-                <Badge variant="outline">班级 B</Badge>
-                <Badge variant="outline">班级 C</Badge>
-              </div>
-            </div>
-            <div className="rounded-md bg-primary px-2 py-1.5 text-center text-[11px] font-medium text-primary-foreground">
-              发布并分发
-            </div>
-          </div>
-        </div>
-      </Card>
-      <p className="mt-3 text-center text-xs text-muted-foreground">产品界面结构示意（非真实数据）</p>
-    </div>
+      <g fill="none" stroke="var(--signal)" strokeLinejoin="round">
+        <use href="#route" strokeWidth="13" filter="url(#halo)" />
+        <use href="#route" strokeWidth="4" />
+      </g>
+      {nodes.map(([x, y], i) => (
+        <g
+          key={x}
+          transform={`translate(${x} ${y})`}
+          fill={i === 5 ? "var(--ice)" : "var(--signal)"}
+        >
+          <ellipse rx="22" ry="14" filter="url(#halo)" />
+          <ellipse rx="16" ry="10" fill="var(--sky)" stroke="currentColor" />
+          <ellipse cy="-4" rx="11" ry="7" />
+          <ellipse cy="-7" rx="9" ry="5" fill="var(--ice)" />
+        </g>
+      ))}
+      <path
+        d="M435 139V72H523M148 164V99H66M322 279V390H444"
+        fill="none"
+        stroke="var(--signal)"
+        strokeDasharray="4 4"
+      />
+      {[
+        [66, 99],
+        [523, 72],
+        [444, 390],
+      ].map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r="4" fill="var(--signal)" />
+      ))}
+      <g fontFamily="monospace" fontSize="18" fill="var(--signal)">
+        <text x="60" y="85">
+          O(log n)
+        </text>
+        <text x="465" y="57">
+          &lt;/&gt;
+        </text>
+        <text x="459" y="396">
+          AC
+        </text>
+      </g>
+    </svg>
   );
 }

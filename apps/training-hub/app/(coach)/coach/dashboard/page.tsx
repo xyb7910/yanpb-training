@@ -124,37 +124,48 @@ export default async function CoachDashboardPage() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
           label="我的题单"
-          value={setsResult.count ?? 0}
+          value={setsResult.count ?? "—"}
           hint={`${workspace.org.name} 内我创建的题单`}
           icon={<ListChecks className="size-4" />}
         />
         <StatCard
           label="题库题目"
-          value={problemsResult.count ?? 0}
+          value={problemsResult.count ?? "—"}
           hint="平台统一题库（全部机构共享）"
           icon={<Library className="size-4" />}
         />
         <StatCard
           label="进行中任务"
-          value={assignmentsResult.count ?? 0}
+          value={assignmentsResult.count ?? "—"}
           hint="本机构已发布的任务"
           icon={<ClipboardList className="size-4" />}
         />
         <StatCard
           label="待审提交"
-          value={submissionsResult.count ?? 0}
+          value={submissionsResult.count ?? "—"}
           hint="等待教练审核的提交凭证"
           icon={<FileCheck2 className="size-4" />}
         />
       </div>
 
+      {submissionsResult.count ? (
+        <Link
+          href="/coach/submissions"
+          className="flex items-center justify-between gap-4 rounded-lg border border-primary/30 bg-primary/10 p-5 font-medium text-primary hover:underline"
+        >
+          <span>{submissionsResult.count} 条提交等待审核</span>
+          <span className="inline-flex shrink-0 items-center gap-2 text-sm">
+            去审核 <ArrowRight className="size-4" />
+          </span>
+        </Link>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>快捷入口</CardTitle>
-          <CardDescription>从「题库 → 题单 → 任务」三步完成一次训练分发。</CardDescription>
+          <CardDescription>导入题目，创建并发布题单，再到任务管理分发给班级。</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -182,25 +193,6 @@ export default async function CoachDashboardPage() {
               );
             })}
           </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>训练组装流程</CardTitle>
-          <CardDescription>3 分钟组装一份 20 题题单的推荐路径。</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ol className="list-inside list-decimal space-y-1.5 text-sm text-muted-foreground">
-            <li>
-              在「题库 → 批量导入」粘贴 20 个 OJ 题目链接，解析后确认导入（重复题目自动跳过）。
-            </li>
-            <li>
-              在「题单 → 新建题单」创建草稿，左栏搜索题目并加入分组，中栏调整分组与顺序、设置必做 /
-              选做 / 挑战。
-            </li>
-            <li>右栏「发布版本」后，可以把题单分发到班级任务（任务模块），或提交公开市场上架。</li>
-          </ol>
         </CardContent>
       </Card>
     </div>

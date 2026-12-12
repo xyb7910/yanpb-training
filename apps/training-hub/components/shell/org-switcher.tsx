@@ -35,7 +35,11 @@ export function OrgSwitcher({
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-medium">{current?.name ?? "选择机构"}</span>
             <span className="truncate text-[11px] text-muted-foreground">
-              {current ? `/${current.slug}` : "尚未加入任何机构"}
+              {current
+                ? `/${current.slug}`
+                : memberships.length
+                  ? `已加入 ${memberships.length} 个机构`
+                  : "尚未加入任何机构"}
             </span>
           </span>
           <ChevronsUpDown className="size-4 shrink-0 opacity-60" />
@@ -48,7 +52,10 @@ export function OrgSwitcher({
         ) : (
           memberships.map((m) => (
             <DropdownMenuItem key={m.orgId} asChild>
-              <Link href={`/org/${m.slug}/dashboard`} className="flex w-full flex-col items-start gap-0.5">
+              <Link
+                href={`/org/${m.slug}/dashboard`}
+                className="flex w-full flex-col items-start gap-0.5"
+              >
                 <span className="truncate text-sm">{m.name}</span>
                 <span className="text-[11px] text-muted-foreground">{ORG_ROLE_LABELS[m.role]}</span>
               </Link>

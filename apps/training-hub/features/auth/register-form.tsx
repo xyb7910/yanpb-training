@@ -13,8 +13,13 @@ export function RegisterForm() {
   return (
     <form action={formAction} className="space-y-4" noValidate>
       {state.status === "error" ? (
-        <Alert variant="error" title="注册失败">
+        <Alert variant="error" title="请检查注册信息">
           {state.message}
+          {fieldErrors?.inviteCode && (
+            <Link href="/student/home" className="block underline">
+              前往训练中心重新兑换
+            </Link>
+          )}
         </Alert>
       ) : null}
       {state.status === "success" ? (
@@ -74,7 +79,12 @@ export function RegisterForm() {
         />
       </FormField>
 
-      <FormField label="确认密码" htmlFor="register-confirm-password" required error={fieldErrors?.confirmPassword}>
+      <FormField
+        label="确认密码"
+        htmlFor="register-confirm-password"
+        required
+        error={fieldErrors?.confirmPassword}
+      >
         <Input
           id="register-confirm-password"
           name="confirmPassword"
@@ -88,7 +98,7 @@ export function RegisterForm() {
       <FormField
         label="邀请码（可选）"
         htmlFor="register-invite-code"
-        hint="由机构教练或管理员提供。留空则先注册账号，之后仍可在机构页面兑换。"
+        hint="由机构教练或管理员提供。留空则先注册账号，之后仍可在训练中心兑换。"
         error={fieldErrors?.inviteCode}
       >
         <Input

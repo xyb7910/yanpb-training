@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@yanpb/ui";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@yanpb/ui";
 
 /** 认证页统一卡片容器：标题 + 说明 + 表单 + 底部说明。 */
 export function AuthCard({
@@ -14,9 +14,9 @@ export function AuthCard({
   footer?: React.ReactNode;
 }) {
   return (
-    <Card className="glow-primary border-border/80">
-      <CardHeader className="space-y-1.5 text-center">
-        <CardTitle className="text-xl">{title}</CardTitle>
+    <Card className="rounded-xl shadow-lg shadow-primary/5 sm:p-3">
+      <CardHeader className="space-y-1.5">
+        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
       <CardContent className="space-y-4">{children}</CardContent>

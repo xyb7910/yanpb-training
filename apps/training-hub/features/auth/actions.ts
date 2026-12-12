@@ -1,5 +1,8 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import {
   forgotPasswordSchema,
@@ -10,14 +13,21 @@ import {
 import { actionError, actionSuccess, type ActionState } from "@/lib/action-result";
 import { getAppUrl, hasSupabaseEnv } from "@/lib/env";
 import { createServerClient } from "@/lib/supabase/server";
-import { mapAuthError, safeNextPath, SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/features/auth/error-messages";
+import {
+  mapAuthError,
+  safeNextPath,
+  SUPABASE_NOT_CONFIGURED_MESSAGE,
+} from "@/features/auth/error-messages";
 import { recoveryCodeSchema, resetPasswordSchema } from "@/features/auth/schemas";
 
 /**
  * 登录：邮箱 + 密码。
  * 成功后跳回 `next`（仅允许站内相对路径），否则进入学生训练中心。
  */
-export async function loginAction(_prevState: ActionState, formData: FormData): Promise<ActionState> {
+export async function loginAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   if (!hasSupabaseEnv()) return actionError(SUPABASE_NOT_CONFIGURED_MESSAGE);
 
   const parsed = parseForm(formData, loginSchema);
@@ -39,7 +49,10 @@ export async function loginAction(_prevState: ActionState, formData: FormData): 
  * - 若项目开启了邮箱确认：signUp 不返回 session，提示用户查收确认邮件。
  * - 若已直接登录且填写了邀请码：调用 public.redeem_invite 加入机构。
  */
-export async function registerAction(_prevState: ActionState, formData: FormData): Promise<ActionState> {
+export async function registerAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   if (!hasSupabaseEnv()) return actionError(SUPABASE_NOT_CONFIGURED_MESSAGE);
 
   const parsed = parseForm(formData, registerSchema);
@@ -79,7 +92,10 @@ export async function registerAction(_prevState: ActionState, formData: FormData
 }
 
 /** 忘记密码：发送密码重置邮件，回跳地址固定为 /reset-password。 */
-export async function forgotPasswordAction(_prevState: ActionState, formData: FormData): Promise<ActionState> {
+export async function forgotPasswordAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   if (!hasSupabaseEnv()) return actionError(SUPABASE_NOT_CONFIGURED_MESSAGE);
 
   const parsed = parseForm(formData, forgotPasswordSchema);
@@ -97,7 +113,10 @@ export async function forgotPasswordAction(_prevState: ActionState, formData: Fo
 }
 
 /** 重置密码：校验恢复链接建立的 session 后更新密码。 */
-export async function resetPasswordAction(_prevState: ActionState, formData: FormData): Promise<ActionState> {
+export async function resetPasswordAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   if (!hasSupabaseEnv()) return actionError(SUPABASE_NOT_CONFIGURED_MESSAGE);
 
   const parsed = parseForm(formData, resetPasswordSchema);
@@ -133,4 +152,18 @@ export async function exchangeRecoveryCodeAction(rawCode: string): Promise<Actio
   if (error) return actionError(mapAuthError(error));
 
   return actionSuccess("重置链接已验证，请设置新密码。");
+}
+
+export async function redeemInvite(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await requireUser();
+  const code = z.string().trim().min(1).max(64).safeParse(form.get("code"));
+  if (!code.success) return actionError("请填写有效的邀请码。");
+  const supabase = await createServerClient();
+  const { error } = await supabase.rpc("redeem_invite", { p_code: code.data });
+  if (error)
+    return actionError(
+      error.code === "22023" ? "邀请码无效或已过期，请向教练索取新码。" : mapAuthError(error),
+    );
+  revalidatePath("/student", "layout");
+  return actionSuccess("已加入。你可以在机构菜单中查看成员身份。");
 }

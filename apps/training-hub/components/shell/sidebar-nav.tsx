@@ -18,7 +18,7 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
       {sections.map((section, index) => (
         <div key={section.title ?? index} className="space-y-1">
           {section.title ? (
-            <p className="px-3 text-[11px] font-medium tracking-wider text-muted-foreground/80 uppercase">
+            <p className="px-3 mb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
               {section.title}
             </p>
           ) : null}
@@ -31,9 +31,9 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors",
+                  "flex items-center min-h-11 gap-3 rounded-md px-3 py-2 text-sm transition-colors",
                   active
-                    ? "bg-primary/10 font-medium text-primary"
+                    ? "bg-primary/10 font-semibold text-primary"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >

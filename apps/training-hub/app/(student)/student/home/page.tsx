@@ -1,3 +1,4 @@
+import { JoinTeam } from "@/features/student/components/join-team";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -32,10 +33,25 @@ import { TaskCard } from "@/features/student/components/task-card";
 export const dynamic = "force-dynamic";
 
 const QUICK_LINKS = [
-  { href: "/student/tasks", label: "我的任务", description: "查看待完成与已完成任务", icon: ListTodo },
-  { href: "/student/submissions", label: "提交记录", description: "查看提交与审核状态", icon: Send },
+  {
+    href: "/student/tasks",
+    label: "我的任务",
+    description: "查看待完成与已完成任务",
+    icon: ListTodo,
+  },
+  {
+    href: "/student/submissions",
+    label: "提交记录",
+    description: "查看提交与审核状态",
+    icon: Send,
+  },
   { href: "/student/history", label: "训练历史", description: "按月查看训练数据", icon: History },
-  { href: "/student/calendar", label: "训练日历", description: "按日历查看截止安排", icon: CalendarDays },
+  {
+    href: "/student/calendar",
+    label: "训练日历",
+    description: "按日历查看截止安排",
+    icon: CalendarDays,
+  },
   { href: "/student/profile", label: "个人资料", description: "维护昵称、简介与头像", icon: User },
 ];
 
@@ -49,7 +65,7 @@ export default async function StudentHomePage() {
     <div className="space-y-6">
       <PageHeader
         title="训练中心"
-        description={`欢迎回来，${displayName}。这里汇总你的待办任务、提交与教练审核反馈。`}
+        description={`欢迎回来，${displayName}。先查看近期任务，再处理审核反馈。`}
         breadcrumb={[{ label: "学生端" }, { label: "训练中心" }]}
         actions={
           <Button asChild>
@@ -61,15 +77,7 @@ export default async function StudentHomePage() {
         }
       />
 
-      {memberships.length === 0 ? (
-        <Alert variant="warning" title="你还未加入任何机构">
-          训练任务由教练通过机构/班级分发。请联系教练获取邀请码，并在{" "}
-          <Link href="/register" className="text-primary underline underline-offset-2">
-            注册页面
-          </Link>{" "}
-          填写邀请码，或让教练把你的账号加入班级后刷新本页。
-        </Alert>
-      ) : null}
+      <JoinTeam first={memberships.length === 0} />
 
       {overview.error ? (
         <Alert variant="error" title="数据加载失败">
@@ -77,7 +85,7 @@ export default async function StudentHomePage() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
           label="待完成任务"
           value={overview.stats.pending}
@@ -104,7 +112,7 @@ export default async function StudentHomePage() {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-2">
             <div>
@@ -161,18 +169,28 @@ export default async function StudentHomePage() {
               />
             ) : (
               overview.recentReviews.map(({ review, itemTitle, assignmentTitle, assignmentId }) => (
-                <div key={review.id} className="space-y-1.5 border-b border-border pb-3 last:border-0 last:pb-0">
+                <div
+                  key={review.id}
+                  className="space-y-1.5 border-b border-border pb-3 last:border-0 last:pb-0"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <ReviewDecisionBadge decision={review.decision} />
-                    <span className="text-xs text-muted-foreground">{formatRelative(review.created_at)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {formatRelative(review.created_at)}
+                    </span>
                   </div>
                   <p className="text-sm font-medium">{assignmentTitle ?? "任务已删除"}</p>
                   <p className="text-xs text-muted-foreground">题目：{itemTitle ?? "题目已删除"}</p>
                   <p className="text-xs text-muted-foreground">
-                    {review.comment && review.comment.length > 0 ? review.comment : "教练未填写评语"}
+                    {review.comment && review.comment.length > 0
+                      ? review.comment
+                      : "教练未填写评语"}
                   </p>
                   {assignmentId ? (
-                    <Link href={`/student/tasks/${assignmentId}`} className="text-xs text-primary hover:underline">
+                    <Link
+                      href={`/student/tasks/${assignmentId}`}
+                      className="text-xs text-primary hover:underline"
+                    >
                       查看任务详情
                     </Link>
                   ) : null}

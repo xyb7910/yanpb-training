@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "题单市场",
-  description: "浏览由各机构教练上架、平台审核通过的公开题单版本；复制后成为你机构的独立副本并保留来源与许可。",
+  description:
+    "浏览由各机构教练上架、平台审核通过的公开题单版本；复制后成为你机构的独立副本并保留来源与许可。",
 };
 
 function buildPageHref(query: { q?: string; category?: string }, page: number): string {
@@ -32,8 +33,14 @@ export default async function MarketplacePage({
   searchParams: Promise<{ q?: string; category?: string; page?: string }>;
 }) {
   const raw = await searchParams;
-  const parsedQuery = marketplaceQuerySchema.safeParse({ q: raw.q, category: raw.category, page: raw.page });
-  const query = parsedQuery.success ? parsedQuery.data : { q: undefined, category: undefined, page: 1 };
+  const parsedQuery = marketplaceQuerySchema.safeParse({
+    q: raw.q,
+    category: raw.category,
+    page: raw.page,
+  });
+  const query = parsedQuery.success
+    ? parsedQuery.data
+    : { q: undefined, category: undefined, page: 1 };
 
   if (!hasSupabaseEnv()) return <MarketplaceNotConfigured />;
 
@@ -44,13 +51,12 @@ export default async function MarketplacePage({
     <>
       <section className="relative border-b border-border">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid opacity-40" />
-        <div className="page-container relative py-10 sm:py-14">
+        <div className="page-container relative py-8 sm:py-10">
           <div className="max-w-2xl space-y-3">
-            <p className="text-xs font-medium tracking-wide text-primary">公开题单市场</p>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">由教练上架、平台审核的题单</h1>
+            <p className="text-xs font-medium tracking-wide text-primary">公开资源</p>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">题单市场</h1>
             <p className="text-sm text-muted-foreground">
-              市场只展示审核通过的题单版本、作者展示名与许可声明，不暴露机构成员等内部信息。
-              复制后你会得到一份独立的机构题单，可继续修改与分发。
+              浏览由教练上架、平台审核的题单。复制到机构后即可编辑并分发给班级。
             </p>
           </div>
           <div className="mt-6 max-w-3xl space-y-3">
@@ -101,7 +107,8 @@ export default async function MarketplacePage({
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-muted-foreground">
-                共 <span className="font-medium text-foreground">{result.total}</span> 个公开题单 · 第 {result.page} / {result.pageCount} 页
+                共 <span className="font-medium text-foreground">{result.total}</span> 个公开题单 ·
+                第 {result.page} / {result.pageCount} 页
               </p>
               <p className="text-xs text-muted-foreground">按最近更新排序</p>
             </div>

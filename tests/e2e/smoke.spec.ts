@@ -8,16 +8,13 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
  * - 本环境没有 Supabase 凭据，因此：
  *   - 公共页面（/、/pricing、/marketplace）可正常断言；
  *   - 市场页在未配置数据库时渲染“题单市场暂不可用”提示（断言兼容两种状态）
- *   - 鉴权重定向用例在检测到“未配置 Supabase”时自动 skip，并说明原因。
+ *   - 未配置 Supabase 时仍检查服务端登录跳转。
  *
  * 检测不到 dev server 时全部用例自动 skip，而不是报错。
  */
 
 const SKIP_NO_SERVER =
   "未检测到 dev server。请先 `npm run dev`，或让 Playwright 通过 playwright.config.ts 的 webServer 启动。";
-const SKIP_NO_AUTH =
-  "未配置 Supabase（NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY）：中间件无法评估登录态，跳过鉴权重定向断言。";
-
 async function serverIsUp(request: APIRequestContext): Promise<boolean> {
   try {
     const response = await request.get("/", { timeout: 5_000 });
@@ -51,9 +48,7 @@ test.describe("公共页面", () => {
     // 未配置数据库不应 500：要么显示未配置提示，要么（已配置时）显示市场页面/空态。
     expect(response?.status()).toBe(200);
     await expect(
-      page
-        .getByText(/题单市场暂不可用|市场暂时还没有公开题单|由教练上架、平台审核的题单/)
-        .first(),
+      page.getByText(/题单市场暂不可用|市场暂时还没有公开题单|由教练上架、平台审核的题单/).first(),
     ).toBeVisible();
   });
 });
@@ -64,11 +59,7 @@ test.describe("认证与访问控制", () => {
 
     await page.goto("/coach/assignments", { waitUntil: "domcontentloaded" });
 
-    if (!page.url().includes("/login")) {
-      // 未配置 Supabase 时中间件不生效，鉴权无法验证；配置凭据后此用例会真正执行断言。
-      test.skip(true, SKIP_NO_AUTH);
-    }
-
+    // requireUser 也会在服务端组件加载时重定向，等待流式响应完成。
     await expect(page).toHaveURL(/\/login/);
     expect(new URL(page.url()).searchParams.get("next")).toBe("/coach/assignments");
   });
@@ -82,4 +73,21 @@ test.describe("认证与访问控制", () => {
     await expect(page.locator('input[name="password"]')).toBeVisible();
     await expect(page.getByRole("button", { name: "登录", exact: true })).toBeVisible();
   });
+});
+
+test("手机端角色切换、登录回跳和密码可见性", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "打开导航菜单" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "打开导航菜单" })).toBeFocused();
+  await page.getByRole("tab", { name: "学生" }).click();
+  await page.getByRole("link", { name: /查看我的任务/ }).click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/student/tasks");
+  const password = page.locator('input[name="password"]');
+  await page.getByRole("button", { name: "显示密码" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "隐藏密码" }).click();
+  await expect(password).toHaveAttribute("type", "password");
 });
