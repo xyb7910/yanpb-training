@@ -1,3 +1,4 @@
+import { getSession } from "@/lib/auth/session";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -49,7 +50,8 @@ const workflows = [
   },
 ] as const;
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const session = await getSession();
   return (
     <>
       <Hero />
@@ -77,7 +79,8 @@ export default function LandingPage() {
               {steps.map(([Icon, title, description, href], index) => (
                 <Link
                   key={href}
-                  href={href}
+                  href={session ? href : `/login?next=${encodeURIComponent(href)}`}
+                  prefetch={false}
                   className="desk-link group relative isolate overflow-hidden rounded-2xl border bg-card p-6 lg:p-7"
                 >
                   <div className="flex items-center gap-3">

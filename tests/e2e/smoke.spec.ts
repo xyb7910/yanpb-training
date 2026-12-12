@@ -102,3 +102,23 @@ test("未登录访问分发链接，登录和注册均保留机构与版本", as
   await page.getByRole("link", { name: "直接登录" }).click();
   await expect(page.locator('input[name="next"]')).toHaveValue(target);
 });
+
+test("九个工作台入口的登录目标相互独立", async ({ page }) => {
+  await page.goto("/");
+  const routes = {
+    教练: ["/coach/training-sets/create", "/coach/assignments", "/coach/submissions"],
+    学生: ["/student/tasks", "/student/submissions", "/student/calendar"],
+    机构: ["/org/new", "/student/home", "/coach/analytics"],
+  };
+  for (const [name, paths] of Object.entries(routes)) {
+    await page.getByRole("tab", { name, exact: true }).click();
+    const links = page.getByRole("tabpanel").getByRole("link");
+    await expect(links).toHaveCount(3);
+    for (const [index, path] of paths.entries()) {
+      await expect(links.nth(index)).toHaveAttribute(
+        "href",
+        `/login?next=${encodeURIComponent(path)}`,
+      );
+    }
+  }
+});
