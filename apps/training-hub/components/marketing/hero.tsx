@@ -1,39 +1,39 @@
 import Link from "next/link";
-import { ArrowRight, Library, Terminal } from "lucide-react";
+import { ArrowRight, LibraryBig } from "lucide-react";
 import { Button } from "@yanpb/ui";
-import { ProductPreview } from "./product-preview";
 
 export function Hero() {
   return (
-    <section className="training-stage overflow-hidden">
-      <div className="page-container grid items-center gap-3 pt-12 md:grid-cols-[1fr_1fr] md:py-12 lg:py-14">
-        <div className="relative z-10">
-          <p className="kicker flex items-center gap-2 font-mono text-sm font-semibold tracking-widest">
-            <Terminal aria-hidden className="size-5" /> 信息学竞赛训练平台
-          </p>
-          <h1 className="mt-5 text-[clamp(2.15rem,5vw,4.25rem)] leading-[1.18] font-bold tracking-tight">
-            一份题单，
-            <br />
-            <span>多班同步训练</span>
-          </h1>
-          <p className="mt-6 max-w-md text-base leading-8">
-            教练分层组题，一次发布到多个班级。学生在外部 OJ
-            做题后登记提交，教练审核通过后即可跟踪完成进度。
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button size="lg" asChild className="start h-12 px-4 font-semibold sm:px-6">
-              <Link href="/register">
-                免费注册 <ArrowRight />
-              </Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild className="browse h-12 px-4 sm:px-6">
-              <Link href="/marketplace">
-                <Library /> 题单市场
-              </Link>
-            </Button>
-          </div>
+    <section className="summit relative isolate overflow-hidden">
+      <div className="page-container">
+        <h1 className="font-bold tracking-tight">
+          信息学竞赛
+          <br />
+          <span className="text-primary">训练管理</span>平台
+        </h1>
+        <p className="mt-5 max-w-[26em] text-base leading-[1.85] text-muted-foreground lg:text-[17px]">
+          一份题单，分发到多个班级。
+          <br />
+          从外部 OJ 提交到教练审核，随时查看训练进度。
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Button asChild size="lg" className="h-12 gap-3 px-5 font-semibold sm:px-7">
+            <Link href="/register">
+              免费开始 <ArrowRight />
+            </Link>
+          </Button>
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="h-12 border-input bg-card/85 px-4 sm:px-6"
+          >
+            <Link href="/marketplace">
+              <LibraryBig />
+              浏览题单
+            </Link>
+          </Button>
         </div>
-        <ProductPreview />
       </div>
     </section>
   );

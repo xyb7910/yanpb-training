@@ -33,11 +33,11 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
                 className={cn(
                   "flex items-center min-h-11 gap-3 rounded-md px-3 py-2 text-sm transition-colors",
                   active
-                    ? "bg-primary/10 font-semibold text-primary"
+                    ? "bg-primary font-semibold text-primary-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                <Icon className="size-4 shrink-0" />
+                <Icon className="size-[18px] shrink-0" />
                 <span className="truncate">{item.label}</span>
                 {item.badge !== undefined ? (
                   <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">

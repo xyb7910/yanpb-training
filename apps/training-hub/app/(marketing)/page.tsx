@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  ArrowUpRight,
+  ArrowRight,
   BookOpen,
   CalendarDays,
   ChartColumn,
@@ -21,19 +21,9 @@ const workflows = [
   {
     role: "教练",
     steps: [
-      [
-        Files,
-        "创建分层题单",
-        "按必做、选做和挑战分组，发布后保留版本。",
-        "/coach/training-sets/create",
-      ],
-      [Send, "分发训练任务", "选择班级与截止时间，同一学生只收到一次任务。", "/coach/assignments"],
-      [
-        ClipboardCheck,
-        "审核学生提交",
-        "核对 OJ 提交凭证，给出反馈并确认成绩。",
-        "/coach/submissions",
-      ],
+      [Files, "创建分层题单", "将题目分为必做、选做和挑战三组。", "/coach/training-sets/create"],
+      [Send, "分发训练任务", "选择多个班级，统一设置截止时间。", "/coach/assignments"],
+      [ClipboardCheck, "审核学生提交", "核对 OJ 凭证，确认成绩并写下评语。", "/coach/submissions"],
     ],
   },
   {
@@ -63,16 +53,19 @@ export default function LandingPage() {
   return (
     <>
       <Hero />
-      <section id="capabilities" className="page-container scroll-mt-20 py-12 lg:py-16">
+      <section id="capabilities" className="page-container scroll-mt-20 pt-10 pb-16 lg:pt-12">
         <Tabs defaultValue="教练">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-2xl font-bold tracking-tight lg:text-3xl">训练工作台</h2>
-            <TabsList aria-label="选择角色" className="h-auto rounded-lg border">
+            <h2 className="text-[26px] font-bold tracking-tight">训练工作台</h2>
+            <TabsList
+              aria-label="选择角色"
+              className="h-auto gap-1 rounded-full border bg-card p-1"
+            >
               {workflows.map(({ role }) => (
                 <TabsTrigger
                   key={role}
                   value={role}
-                  className="min-h-9 px-5 data-[state=active]:bg-card data-[state=active]:text-primary"
+                  className="min-h-9 rounded-full px-6 data-[state=active]:bg-foreground data-[state=active]:text-background"
                 >
                   {role}
                 </TabsTrigger>
@@ -80,21 +73,25 @@ export default function LandingPage() {
             </TabsList>
           </div>
           {workflows.map(({ role, steps }) => (
-            <TabsContent key={role} value={role} className="mt-6 grid gap-4 md:grid-cols-3">
-              {steps.map(([Icon, title, description, href]) => (
+            <TabsContent key={role} value={role} className="mt-6 grid gap-5 md:grid-cols-3">
+              {steps.map(([Icon, title, description, href], index) => (
                 <Link
                   key={href}
                   href={href}
-                  className="group rounded-xl border bg-card p-6 shadow-sm transition-colors hover:border-primary"
+                  className="desk-link group relative isolate overflow-hidden rounded-2xl border bg-card p-6 lg:p-7"
                 >
-                  <div className="mb-5 flex items-center justify-between">
-                    <span className="rounded-lg bg-primary/10 p-3 text-primary">
-                      <Icon className="size-5" />
-                    </span>
-                    <ArrowUpRight className="size-5 text-muted-foreground group-hover:text-primary" />
+                  <div className="flex items-center gap-3">
+                    <Icon className="size-6 text-primary" strokeWidth={1.8} />
+                    <h3 className="text-lg font-semibold lg:text-xl">{title}</h3>
                   </div>
-                  <h3 className="text-lg font-semibold">{title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+                  <p className="mt-3 max-w-[18em] text-pretty text-sm leading-6 text-muted-foreground">
+                    {description}
+                  </p>
+                  <ArrowRight
+                    aria-hidden
+                    className="mt-6 size-5 text-primary transition-transform group-hover:translate-x-1"
+                  />
+                  <span aria-hidden className="contours" data-variant={index} />
                 </Link>
               ))}
             </TabsContent>

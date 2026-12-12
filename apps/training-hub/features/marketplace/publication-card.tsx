@@ -9,15 +9,22 @@ export function PublicationCard({ item }: { item: MarketplaceCardItem }) {
   const metaDate = item.publishedAt ?? item.updatedAt;
 
   return (
-    <Card className="flex h-full flex-col transition-colors hover:border-primary/40">
+    <Card className="relative flex h-full flex-col rounded-xl transition-colors hover:border-primary">
       <CardHeader className="space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          {item.category ? <Badge variant="secondary">{item.category}</Badge> : <Badge variant="outline">未分类</Badge>}
+          {item.category ? (
+            <Badge variant="secondary">{item.category}</Badge>
+          ) : (
+            <Badge variant="outline">未分类</Badge>
+          )}
           {item.versionNo ? <Badge variant="outline">v{item.versionNo}</Badge> : null}
           <Badge variant="outline">{licenseShortLabel(item.license)}</Badge>
         </div>
-        <CardTitle className="text-base leading-snug">
-          <Link href={`/marketplace/${item.slug}`} className="transition-colors hover:text-primary">
+        <CardTitle className="text-lg leading-snug">
+          <Link
+            href={`/marketplace/${item.slug}`}
+            className="transition-colors after:absolute after:inset-0 hover:text-primary"
+          >
             {item.title}
           </Link>
         </CardTitle>
@@ -37,7 +44,11 @@ export function PublicationCard({ item }: { item: MarketplaceCardItem }) {
         {metaDate ? (
           <>
             <span aria-hidden>·</span>
-            <span>{item.publishedAt ? `上架于 ${formatDate(item.publishedAt)}` : `更新于 ${formatDate(metaDate)}`}</span>
+            <span>
+              {item.publishedAt
+                ? `上架于 ${formatDate(item.publishedAt)}`
+                : `更新于 ${formatDate(metaDate)}`}
+            </span>
           </>
         ) : null}
       </CardFooter>

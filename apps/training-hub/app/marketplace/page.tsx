@@ -49,8 +49,8 @@ export default async function MarketplacePage({
 
   return (
     <>
-      <section className="relative border-b border-border">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid opacity-40" />
+      <section className="relative isolate overflow-hidden border-b bg-card">
+        <div aria-hidden className="pointer-events-none contours scale-200" />
         <div className="page-container relative py-8 sm:py-10">
           <div className="max-w-2xl space-y-3">
             <p className="text-xs font-medium tracking-wide text-primary">公开资源</p>
@@ -59,7 +59,7 @@ export default async function MarketplacePage({
               浏览由教练上架、平台审核的题单。复制到机构后即可编辑并分发给班级。
             </p>
           </div>
-          <div className="mt-6 max-w-3xl space-y-3">
+          <div className="mt-6 max-w-3xl space-y-5">
             <MarketplaceSearchForm query={query.q} category={query.category} />
             <MarketplaceCategoryFilter query={query.q} activeCategory={query.category} />
           </div>
@@ -138,7 +138,7 @@ export default async function MarketplacePage({
             </p>
           </div>
           <Button asChild>
-            <Link href="/register">注册教练账号</Link>
+            <Link href="/coach/training-sets">管理我的题单</Link>
           </Button>
         </div>
       </section>

@@ -45,18 +45,18 @@
 
 :root {
   --radius: 0.75rem;
-  --background: #f6f8fb;
-  --foreground: #0b1929;
+  --background: #f6f8f9;
+  --foreground: #10273a;
   --card: #ffffff;
-  --card-foreground: #0b1929;
+  --card-foreground: #10273a;
   --popover: #ffffff;
-  --popover-foreground: #0b1929;
-  --primary: #006b83;
+  --popover-foreground: #10273a;
+  --primary: #00756e;
   --primary-foreground: #f8fafc;
   --secondary: #e6edf7;
   --secondary-foreground: #14304d;
   --muted: #eaf0f8;
-  --muted-foreground: #52657d;
+  --muted-foreground: #506375;
   --accent: #0f766e;
   --accent-foreground: #f0fdfa;
   --destructive: #dc2626;
@@ -65,7 +65,7 @@
   --success-foreground: #f0fdf4;
   --warning: #a16207;
   --warning-foreground: #fefce8;
-  --border: #d7e2f0;
+  --border: #dfe7ea;
   --input: #cfdcee;
   --ring: #0284c7;
 }
@@ -203,38 +203,6 @@
   }
 }
 
-/* Shared high-contrast illustration surface in both themes. */
-.training-stage {
-  --sky: #08182f;
-  --ice: #eefaff;
-  --mist: #b6cae1;
-  --signal: #62f3d1;
-  --beam: #38c6ff;
-  --depth: #1262ba;
-  color: var(--ice);
-  background: radial-gradient(ellipse 46% 85% at 75% 50%, #113d65, transparent), var(--sky);
-}
-.training-stage h1 span,
-.training-stage .kicker {
-  color: var(--signal);
-}
-.training-stage p {
-  color: var(--mist);
-}
-.training-stage .start {
-  background: var(--signal);
-  color: var(--sky);
-}
-.training-stage .browse {
-  border-color: #55728e;
-  color: var(--ice);
-}
-.training-stage .browse:hover {
-  background: #ffffff14;
-}
-.training-stage :focus-visible {
-  outline-color: var(--ice);
-}
 @media (pointer: coarse) {
   :where(
     button,
@@ -246,5 +214,151 @@
   }
   :where(input, textarea, select):focus {
     font-size: max(16px, 1em);
+  }
+}
+
+:root {
+  --summit-paper: #fcfbf8;
+  --summit-shade: none;
+}
+.dark {
+  --summit-paper: var(--background);
+  --summit-shade: linear-gradient(
+    90deg,
+    var(--background) 10%,
+    rgba(7, 13, 23, 0.94) 32%,
+    rgba(7, 24, 41, 0.4) 80%
+  );
+}
+.summit,
+.auth-page {
+  background: var(--summit-paper);
+}
+.summit::before,
+.auth-page::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: var(--summit-shade), url("/summit.webp");
+  background-size: cover;
+  background-position: 72% 40%;
+  background-repeat: no-repeat;
+}
+.summit {
+  display: flex;
+  align-items: center;
+  min-height: clamp(460px, 36vw, 680px);
+  padding-block: 3rem;
+}
+.summit h1 {
+  font-size: clamp(3.25rem, 4.6vw, 5rem);
+  line-height: 1.16;
+  letter-spacing: -0.045em;
+}
+.auth-page::before {
+  background-position: 78% 50%;
+}
+.desk-link {
+  box-shadow: 0 4px 12px -6px rgb(15 43 57 / 0.06);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.desk-link:hover {
+  border-color: var(--primary);
+  box-shadow: 0 8px 24px -14px var(--primary);
+}
+.contours {
+  position: absolute;
+  width: 13rem;
+  height: 13rem;
+  bottom: -7.3rem;
+  right: -5rem;
+  z-index: -1;
+  background: repeating-radial-gradient(ellipse, transparent 0 6px, currentColor 6.5px 7.25px);
+  mask-image: radial-gradient(ellipse, black 20%, transparent 71%);
+  transform: rotate(-38deg) scaleX(1.5);
+  color: var(--primary);
+  opacity: 0.36;
+}
+.contours[data-variant="1"] {
+  transform: rotate(35deg) scaleY(1.7);
+  color: var(--ring);
+}
+.contours[data-variant="2"] {
+  transform: rotate(-15deg) scaleX(1.85);
+  color: var(--warning);
+}
+@media (max-width: 1023px) {
+  .auth-page::before {
+    opacity: 0.45;
+  }
+  .summit::before {
+    background-position: 60% bottom;
+    mask-image: linear-gradient(90deg, transparent 0%, black 60%);
+  }
+}
+@media (max-width: 767px) {
+  .summit {
+    padding: 2.5rem 0 clamp(13rem, 56vw, 17rem);
+  }
+  .summit h1 {
+    font-size: clamp(2.5rem, 9vw, 3.25rem);
+  }
+  .summit p {
+    font-size: 0.93rem;
+    max-width: 23rem;
+  }
+  .summit::before {
+    top: auto;
+    height: clamp(14rem, 59vw, 18rem);
+    background-position: 92% bottom;
+    mask-image: linear-gradient(transparent, black 16%);
+  }
+}
+
+.workspace-heading {
+  padding: 1.5rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(100deg, var(--card) 32%, transparent 100%),
+    linear-gradient(var(--card), color-mix(in srgb, var(--primary) 12%, var(--card)));
+}
+.workspace-heading h1 {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.metric-strip {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--border);
+  gap: 1px;
+}
+.metric-strip > div {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.metric-strip > div > div > p {
+  font-size: 0.875rem;
+}
+.metric-strip > div:nth-child(2) span {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+.metric-strip > div:nth-child(3) span {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+@media (max-width: 767px) {
+  .workspace-heading {
+    padding: 1rem;
+  }
+  .dark .summit {
+    --summit-shade: linear-gradient(var(--background), transparent 36%, rgba(8, 30, 46, 0.3));
   }
 }

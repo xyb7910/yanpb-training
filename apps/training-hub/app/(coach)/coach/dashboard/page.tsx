@@ -99,6 +99,7 @@ export default async function CoachDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        className="workspace-heading"
         title="教练概览"
         description={`当前机构：${workspace.org.name} · 角色：${
           workspace.role === "owner"
@@ -124,7 +125,7 @@ export default async function CoachDashboardPage() {
         </Alert>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="metric-strip grid grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="我的题单"
           value={setsResult.count ?? "—"}
@@ -175,9 +176,9 @@ export default async function CoachDashboardPage() {
                 <Link
                   key={action.href}
                   href={action.href}
-                  className="group flex items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50"
+                  className="group flex items-center gap-4 rounded-lg p-4 transition-colors hover:bg-muted"
                 >
-                  <span className="rounded-md bg-primary/10 p-2 text-primary">
+                  <span className="rounded-lg bg-primary/10 p-3 text-primary">
                     <Icon className="size-4" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -185,7 +186,7 @@ export default async function CoachDashboardPage() {
                       {action.label}
                       <ArrowRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                     </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                    <span className="mt-1 block text-sm text-muted-foreground">
                       {action.description}
                     </span>
                   </span>

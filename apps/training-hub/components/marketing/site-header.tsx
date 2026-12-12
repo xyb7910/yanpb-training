@@ -9,9 +9,10 @@ import { Brand } from "@/components/shell/brand";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const NAV_LINKS = [
+  { href: "/", label: "首页" },
   { href: "/marketplace", label: "题单市场" },
-  { href: "/pricing", label: "定价" },
-  { href: "/#capabilities", label: "工作台" },
+  { href: "/pricing", label: "套餐与定价" },
+  { href: "/#capabilities", label: "训练工作台" },
 ] as const;
 
 /** 公共站顶部导航（品牌 + 导航 + 主题切换 + 登录/注册）。 */
@@ -28,12 +29,12 @@ export function SiteHeader() {
           trigger.current?.focus();
         }
       }}
-      className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur"
+      className="sticky top-0 z-40 border-b border-border/70 bg-card/95 backdrop-blur"
     >
-      <div className="page-container flex h-16 items-center justify-between gap-1">
+      <div className="page-container flex h-16 items-center justify-between gap-1 lg:h-[74px]">
         <Brand />
 
-        <nav aria-label="主导航" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="主导航" className="hidden items-center gap-6 lg:flex lg:gap-10">
           {NAV_LINKS.map((link) => {
             const active = link.href === pathname || pathname.startsWith(`${link.href}/`);
             return (
@@ -43,8 +44,8 @@ export function SiteHeader() {
                 aria-current={active ? "page" : undefined}
                 className={
                   active
-                    ? "rounded-md bg-muted px-3 py-1.5 text-sm font-medium text-foreground"
-                    : "rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    ? "border-b-2 border-primary py-2 text-[15px] font-semibold text-primary"
+                    : "border-b-2 border-transparent py-2 text-[15px] text-muted-foreground transition-colors hover:text-primary"
                 }
               >
                 {link.label}
@@ -55,17 +56,17 @@ export function SiteHeader() {
 
         <div className="flex items-center sm:gap-2">
           <ThemeToggle />
-          <Button variant="ghost" size="sm" asChild className="px-2">
+          <Button variant="ghost" size="sm" asChild className="px-1 text-sm sm:px-4">
             <Link href="/login">登录</Link>
           </Button>
-          <Button size="sm" asChild className="hidden sm:inline-flex">
-            <Link href="/register">注册</Link>
+          <Button size="sm" asChild className="hidden h-10 px-5 text-sm sm:inline-flex">
+            <Link href="/register">免费注册</Link>
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="lg:hidden"
             aria-label={open ? "关闭导航菜单" : "打开导航菜单"}
             ref={trigger}
             aria-expanded={open}
@@ -77,7 +78,7 @@ export function SiteHeader() {
       </div>
 
       {open ? (
-        <div className="border-t border-border bg-background md:hidden">
+        <div className="border-t border-border bg-background lg:hidden">
           <nav aria-label="移动端导航" className="page-container flex flex-col gap-1 py-3">
             {NAV_LINKS.map((link) => (
               <Link

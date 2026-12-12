@@ -39,7 +39,7 @@ export function AppShell({
   const sections = shortcuts.items.length ? [...nav, shortcuts] : nav;
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border bg-card lg:flex">
         <div className="flex h-16 items-center border-b border-border px-4">
           <Brand />

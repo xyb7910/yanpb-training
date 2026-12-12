@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { Alert, Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, cn } from "@yanpb/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  cn,
+} from "@yanpb/ui";
 
 export const metadata: Metadata = {
   title: "定价与套餐",
-  description: "Yanpb Training Hub 的免费版、机构版与旗舰版说明；额度与计费接口预留，本页不构成报价承诺。",
+  description: "Yanpb Training Hub 的免费版、机构版与旗舰版说明；按团队规模选择训练方案。",
 };
 
 type Plan = {
@@ -17,7 +27,6 @@ type Plan = {
   href: string;
   featured?: boolean;
   features: string[];
-  reserved?: string[];
 };
 
 const PLANS: readonly Plan[] = [
@@ -25,7 +34,7 @@ const PLANS: readonly Plan[] = [
     name: "免费版",
     audience: "个人教练、社团与试用团队",
     price: "免费",
-    priceHint: "用于熟悉平台与跑通训练流程",
+    priceHint: "适合首次组织训练的团队",
     cta: "免费注册",
     href: "/register",
     features: [
@@ -35,7 +44,6 @@ const PLANS: readonly Plan[] = [
       "任务分发到班级，学生接收与提交登记",
       "外部 OJ 提交凭证登记与教练审核",
     ],
-    reserved: ["班级数 / 学员数 / 题单数默认额度（额度接口预留）"],
   },
   {
     name: "机构版",
@@ -53,7 +61,6 @@ const PLANS: readonly Plan[] = [
       "班级 / 学生 / 知识点训练分析",
       "机构角色与成员管理，跨机构数据隔离",
     ],
-    reserved: ["席位数与班级 / 学员配额可配置（额度接口预留）"],
   },
   {
     name: "旗舰版",
@@ -68,19 +75,16 @@ const PLANS: readonly Plan[] = [
       "额度、席位与权限策略定制",
       "部署与数据备份方案协商",
     ],
-    reserved: ["专属部署与额度定制接口（预留，未上线）"],
   },
 ] as const;
 
 export default function PricingPage() {
   return (
     <div className="page-container py-14 sm:py-20">
-      <div className="mx-auto max-w-2xl space-y-3 text-center">
-        <p className="text-xs font-medium tracking-wide text-primary">定价</p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">按团队规模选择合适的套餐</h1>
-        <p className="text-sm text-muted-foreground">
-          平台以机构为单位组织训练数据。所有套餐共享同一套题库、题单版本、任务分发与审核流程；
-          额度与计费能力尚未上线，已通过额度接口预留。
+      <div className="mx-auto max-w-2xl space-y-4 text-center">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">选择适合团队的训练方案</h1>
+        <p className="text-base leading-7 text-muted-foreground">
+          所有方案均支持题单管理、任务分发与提交审核。在线计费尚未开放。
         </p>
       </div>
 
@@ -89,24 +93,25 @@ export default function PricingPage() {
           <Card
             key={plan.name}
             className={cn(
-              "flex h-full flex-col",
-              plan.featured ? "border-primary/50 shadow-md ring-1 ring-primary/20" : undefined,
+              "relative isolate flex h-full flex-col overflow-hidden rounded-2xl p-2",
+              plan.featured ? "border-primary shadow-xl shadow-primary/10" : undefined,
             )}
           >
-            <CardHeader className="space-y-2">
+            <CardHeader className="relative isolate mb-6 overflow-hidden rounded-xl bg-muted/50">
+              <span className="contours" aria-hidden />
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-lg">{plan.name}</CardTitle>
                 {plan.featured ? <Badge variant="success">推荐</Badge> : null}
               </div>
               <CardDescription>{plan.audience}</CardDescription>
               <div className="pt-2">
-                <p className="text-2xl font-semibold tracking-tight">{plan.price}</p>
+                <p className="text-3xl font-bold tracking-tight">{plan.price}</p>
                 <p className="text-xs text-muted-foreground">{plan.priceHint}</p>
               </div>
             </CardHeader>
 
             <CardContent className="flex-1 space-y-4">
-              <ul className="space-y-2 text-sm">
+              <ul className="space-y-4 text-sm">
                 {plan.features.map((feature) => (
                   <li key={feature} className="flex gap-2">
                     <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
@@ -114,21 +119,11 @@ export default function PricingPage() {
                   </li>
                 ))}
               </ul>
-              {plan.reserved && plan.reserved.length > 0 ? (
-                <div className="rounded-md border border-dashed border-border bg-muted/30 p-3">
-                  <p className="text-xs font-medium text-foreground">额度与计费（接口预留）</p>
-                  <ul className="mt-1.5 space-y-1 text-xs text-muted-foreground">
-                    {plan.reserved.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
             </CardContent>
 
             <CardFooter>
               <Button
-                className="w-full"
+                className="h-11 w-full"
                 variant={plan.featured ? "default" : "outline"}
                 asChild
               >
@@ -139,29 +134,12 @@ export default function PricingPage() {
         ))}
       </div>
 
-      <div className="mx-auto mt-10 max-w-3xl space-y-4">
-        <Alert variant="info" title="关于额度与报价">
-          班级数、学员数、题单数、席位等额度与计费规则尚未上线，数据库中已预留额度接口；
-          本页仅说明套餐定位，不构成报价或功能承诺。具体可用功能与额度以开通时与平台确认的结果为准。
-        </Alert>
-        <Alert variant="warning" title="平台不提供的能力">
-          平台不做自研判题，不代为登录外部 OJ，也不承诺抓取第三方 OJ 的实时成绩；
-          外部 OJ 的提交与成绩以学生登记的凭证与教练审核为准。
-        </Alert>
-      </div>
-
-      <div className="mt-10 text-center">
-        <p className="text-sm text-muted-foreground">
-          还不确定？
-          <Link href="/marketplace" className="mx-1 text-primary hover:underline">
-            先浏览公开题单市场
-          </Link>
-          或
-          <Link href="/login" className="mx-1 text-primary hover:underline">
-            登录已有账号
-          </Link>
-          。
-        </p>
+      <div className="mx-auto mt-10 max-w-3xl space-y-3 text-center text-sm leading-6 text-muted-foreground">
+        <p>机构版与旗舰版的席位、额度、定制功能和价格需在开通前确认。当前不支持在线购买。</p>
+        <p>学生在外部 OJ 做题，登记凭证后由教练审核。平台不代登录或自动判题。</p>
+        <Link href="/marketplace" className="inline-flex items-center text-primary hover:underline">
+          浏览公开题单 →
+        </Link>
       </div>
     </div>
   );

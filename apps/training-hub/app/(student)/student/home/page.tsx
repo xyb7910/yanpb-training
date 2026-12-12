@@ -64,8 +64,9 @@ export default async function StudentHomePage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        className="workspace-heading"
         title="训练中心"
-        description={`欢迎回来，${displayName}。先查看近期任务，再处理审核反馈。`}
+        description={`欢迎回来，${displayName}。`}
         breadcrumb={[{ label: "学生端" }, { label: "训练中心" }]}
         actions={
           <Button asChild>
@@ -77,7 +78,7 @@ export default async function StudentHomePage() {
         }
       />
 
-      <JoinTeam first={memberships.length === 0} />
+      {!memberships.length && <JoinTeam first />}
 
       {overview.error ? (
         <Alert variant="error" title="数据加载失败">
@@ -85,7 +86,7 @@ export default async function StudentHomePage() {
         </Alert>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="metric-strip grid grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="待完成任务"
           value={overview.stats.pending}
@@ -117,7 +118,7 @@ export default async function StudentHomePage() {
           <CardHeader className="flex-row items-start justify-between gap-2">
             <div>
               <CardTitle>近期任务</CardTitle>
-              <CardDescription>按截止时间升序，优先处理最紧急的任务</CardDescription>
+              <CardDescription>最早截止的任务排在前面</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/student/tasks">全部</Link>
@@ -224,6 +225,7 @@ export default async function StudentHomePage() {
         </CardContent>
       </Card>
 
+      {memberships.length > 0 && <JoinTeam first={false} />}
       {overview.upcoming.length > 0 ? (
         <p className="text-xs text-muted-foreground">
           最近一条截止安排：{formatDateTime(overview.upcoming[0]?.assignment.due_at)}（北京时间）
