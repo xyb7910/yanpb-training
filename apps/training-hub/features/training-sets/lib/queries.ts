@@ -30,12 +30,15 @@ export { buildEditorHref, buildTrainingSetsHref, parseTrainingSetListParams } fr
 /** "My training sets" listing for the active organization. */
 export async function loadTrainingSets(
   orgId: string,
+  userId: string,
   params: TrainingSetListParams,
 ): Promise<TrainingSetListResult> {
   const supabase = await createServerClient();
   const training = supabase.schema("training");
 
   let query = training.from("training_sets").select("*", { count: "exact" }).eq("org_id", orgId);
+  query = query.eq("status", params.trash ? "archived" : "active");
+  if (params.trash) query = query.eq("owner_id", userId);
   if (params.visibility) query = query.eq("visibility", params.visibility);
   if (params.q) {
     const term = sanitizeSearchTerm(params.q);
@@ -135,9 +138,6 @@ export async function loadTrainingSets(
     for (const profile of profiles ?? []) authorNames.set(profile.id, profile.display_name);
   }
 
-  const { data: sessionData } = await supabase.auth.getUser();
-  const currentUserId = sessionData.user?.id ?? null;
-
   const rows: TrainingSetListRow[] = sets.map((set) => {
     const version = currentVersionBySet.get(set.id) ?? null;
     return {
@@ -146,7 +146,7 @@ export async function loadTrainingSets(
       itemCount: version ? (itemCounts.get(version.id) ?? 0) : 0,
       latestPublication: publicationBySet.get(set.id) ?? null,
       authorName: authorNames.get(set.owner_id) ?? null,
-      isMine: currentUserId !== null && set.owner_id === currentUserId,
+      isMine: set.owner_id === userId,
     };
   });
 
@@ -173,6 +173,7 @@ export async function loadTrainingSetEditorData(
     .from("training_sets")
     .select("*")
     .eq("id", setId)
+    .eq("status", "active")
     .eq("org_id", orgId)
     .maybeSingle();
   if (setError) {

@@ -17,6 +17,7 @@ import { createServerClient, type SupabaseServerClient } from "@/lib/supabase/se
 import { getCoachWorkspace, type CoachWorkspace } from "@/features/problems/lib/coach-context";
 import { stripEmptyFields } from "@/features/problems/lib/form-data";
 import type { TrainingClient } from "@/features/problems/lib/training-client";
+import { buildTrainingSetsHref, parseTrainingSetListParams } from "./lib/list-params";
 import { buildPublicationSlug } from "./lib/slug";
 
 type SetContext = {
@@ -53,6 +54,7 @@ async function loadSetContext(
     .from("training_sets")
     .select("*")
     .eq("id", setId)
+    .eq("status", "active")
     .eq("org_id", workspace.org.id)
     .maybeSingle();
 
@@ -869,4 +871,70 @@ export async function publishToMarketplaceAction(
 
   revalidateSet(ctx.set.id);
   return actionSuccess("已提交上架审核，请等待平台管理员审核");
+}
+
+export async function changeSetStatus(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const setId = formValue(form, "id");
+  const intent = formValue(form, "intent");
+  if (!isUuid(setId) || (intent !== "archive" && intent !== "restore")) {
+    return actionError("题单或操作无效，请刷新后重试。");
+  }
+  const workspace = await getCoachWorkspace();
+  if (!workspace) return actionError("当前账号没有教练权限。");
+  const training = (await createServerClient()).schema("training");
+  const restore = intent === "restore";
+  const current = restore ? "archived" : "active";
+  const { data: set, error: readError } = await training
+    .from("training_sets")
+    .select("id, updated_at")
+    .eq("id", setId)
+    .eq("org_id", workspace.org.id)
+    .eq("owner_id", workspace.userId)
+    .eq("status", current)
+    .maybeSingle();
+  if (readError) return actionError(toUserMessage(readError));
+  if (!set) return actionError("题单状态已变化，或你无权操作该题单。请刷新后重试。");
+  if (!restore) {
+    const { data: publication, error } = await training
+      .from("training_set_publications")
+      .select("status")
+      .eq("training_set_id", set.id)
+      .in("status", ["approved", "pending_review"])
+      .limit(1)
+      .maybeSingle();
+    if (error) return actionError(toUserMessage(error));
+    if (publication)
+      return actionError(
+        publication.status === "approved"
+          ? "该题单已在市场上架，请先联系平台管理员下架。"
+          : "该题单正在上架审核中，请先联系平台管理员处理审核。",
+      );
+  }
+  const { data: updated, error } = await training
+    .from("training_sets")
+    .update({ status: restore ? "active" : "archived" })
+    .eq("id", set.id)
+    .eq("org_id", workspace.org.id)
+    .eq("owner_id", workspace.userId)
+    .eq("status", current)
+    .eq("updated_at", set.updated_at)
+    .select("id")
+    .maybeSingle();
+  if (error) return actionError(toUserMessage(error));
+  if (!updated) return actionError("题单已发生变化，请刷新后重试。");
+  revalidateSet(set.id);
+  revalidatePath("/coach/dashboard");
+  revalidatePath("/coach/assignments/new");
+  revalidatePath("/coach/contests/new");
+  const params = parseTrainingSetListParams({
+    page: formValue(form, "page"),
+    q: formValue(form, "q"),
+    visibility: formValue(form, "visibility"),
+    trash: restore ? "1" : undefined,
+  });
+  redirect(
+    buildTrainingSetsHref(params) +
+      "&ok=" +
+      encodeURIComponent(restore ? "题单已恢复到题单列表" : "题单已移入回收站，可在回收站恢复"),
+  );
 }

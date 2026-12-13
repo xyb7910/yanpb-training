@@ -22,11 +22,12 @@ export function parseTrainingSetListParams(
   const parsedPage = Number.parseInt(typeof pageRaw === "string" ? pageRaw : "", 10);
   const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
-  return { q, visibility, page };
+  return { q, visibility, page, trash: raw.trash === "1" };
 }
 
 export function buildTrainingSetsHref(params: TrainingSetListParams, page = params.page): string {
   const search = new URLSearchParams();
+  if (params.trash) search.set("trash", "1");
   if (params.q) search.set("q", params.q);
   if (params.visibility) search.set("visibility", params.visibility);
   search.set("page", String(page));

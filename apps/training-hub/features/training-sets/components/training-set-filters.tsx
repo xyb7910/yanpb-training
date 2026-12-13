@@ -34,6 +34,7 @@ export function TrainingSetFiltersBar({ params }: { params: TrainingSetListParam
           ? (visibilityValue as VisibilityName)
           : undefined,
       page: 1,
+      trash: params.trash,
     };
     startTransition(() => router.push(buildTrainingSetsHref(nextParams)));
   }
@@ -86,7 +87,9 @@ export function TrainingSetFiltersBar({ params }: { params: TrainingSetListParam
         onClick={() => {
           setQ("");
           setVisibility(ALL);
-          startTransition(() => router.push("/coach/training-sets"));
+          startTransition(() =>
+            router.push(params.trash ? "/coach/training-sets?trash=1" : "/coach/training-sets"),
+          );
         }}
       >
         重置

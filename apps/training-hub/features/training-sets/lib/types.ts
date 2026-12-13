@@ -12,6 +12,7 @@ import type { VisibilityName } from "@yanpb/shared-types";
 
 export type TrainingSetListParams = {
   q: string;
+  trash?: boolean;
   visibility?: VisibilityName;
   page: number;
 };

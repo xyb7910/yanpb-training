@@ -1,3 +1,4 @@
+import { SetTrashButton } from "@/features/training-sets/components/set-trash-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -113,6 +114,7 @@ export default async function TrainingSetEditorPage({
                 </Link>
               </Button>
             )}
+            {data.isOwner && <SetTrashButton id={data.set.id} title={data.set.title} />}
             {data.latestPublication?.status === "approved" ? (
               <Button variant="outline" asChild>
                 <Link href="/marketplace">查看公开市场</Link>

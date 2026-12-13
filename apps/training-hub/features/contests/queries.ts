@@ -470,10 +470,11 @@ export async function loadContestSourceSnapshot(
     .from("training_sets")
     .select("id, org_id, title")
     .eq("id", version.training_set_id)
+    .eq("status", "active")
     .eq("org_id", orgId)
     .maybeSingle();
   if (setError) return { error: toUserMessage(setError) };
-  if (!set) return { error: "来源题单不属于当前机构" };
+  if (!set) return { error: "来源题单已删除或不属于当前机构" };
 
   const [sectionsResult, itemsResult] = await Promise.all([
     training

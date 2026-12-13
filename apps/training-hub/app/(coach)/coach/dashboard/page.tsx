@@ -76,7 +76,8 @@ export default async function CoachDashboardPage() {
       .from("training_sets")
       .select("id", { count: "exact", head: true })
       .eq("org_id", workspace.org.id)
-      .eq("owner_id", workspace.userId),
+      .eq("owner_id", workspace.userId)
+      .eq("status", "active"),
     training.from("problems").select("id", { count: "exact", head: true }),
     training
       .from("assignments")
